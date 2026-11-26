@@ -13,6 +13,7 @@ BioDEX test 앞 250편에서 간손상 반응 10개 중 하나라도 논문에 �
 - [실험 설계와 코드](NEGATIVE_PRUNING_GUIDE.ko.md)에서 초록을 나누는 기준, 임계값을 정하는 방법, 결과 지표를 확인합니다.
 - [서버 실행 절차](NEGATIVE_PRUNING_RUNBOOK.ko.md)에 환경 설정부터 3→4→5 실행, 재개, 결과 집계까지의 명령이 있습니다.
 - [기존 70B 실험 기록](HISTORICAL_70B_RESULTS.ko.md)에 1·2번 호출 수·F1·경과시간의 출처와 비교 범위를 정리했습니다.
+- [FDJ 실험 실행 가이드](FDJ_EXPERIMENT.ko.md)에서 동일한 후보를 전수 평가하거나 첫 매칭에서 종료하는 두 조건을 비교할 수 있습니다.
 
 <details>
 <summary>기존 BioDEX Join·JoinAndRerank 파이프라인 안내</summary>

@@ -18,10 +18,12 @@ usage: [REACTION_SET=liver|haematologic] python semijoin_baseline.py [n_articles
 
 import json
 import os
+import re
 import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import pandas as pd
 from datasets import load_dataset
@@ -127,8 +129,25 @@ def configure(with_retriever: bool = True) -> CountingLM:
     return lm
 
 
-def load_articles(n: int | None, split: str = "test", include_abstract: bool = False) -> pd.DataFrame:
-    df = load_dataset("BioDEX/BioDEX-Reactions", split=split).to_pandas()[:n].reset_index(drop=True)
+def load_articles(
+    n: int | None, split: str = "test", include_abstract: bool = False, *, revision: str | None = None
+) -> pd.DataFrame:
+    dataset_name = "BioDEX/BioDEX-Reactions"
+    if revision is None:
+        dataset = load_dataset(dataset_name, split=split)
+    else:
+        # Resolve the exact snapshot before loading Parquet. The dataset loader's
+        # offline fallback can otherwise select the latest cached revision.
+        from huggingface_hub import snapshot_download
+
+        pattern = f"data/{split}-*.parquet"
+        snapshot = Path(snapshot_download(dataset_name, repo_type="dataset", revision=revision, allow_patterns=pattern))
+        files = sorted(snapshot.glob(pattern))
+        shard_count = re.search(r"-of-(\d+)-", files[0].name) if files else None
+        if shard_count is None or len(files) != int(shard_count[1]) or not all(path.is_file() for path in files):
+            raise ValueError(f"Incomplete BioDEX {split} Parquet split for revision {revision}.")
+        dataset = load_dataset("parquet", data_files=[str(path) for path in files], split="train")
+    df = dataset.to_pandas()[:n].reset_index(drop=True)
     df["reactions_list"] = df["reactions"].apply(lambda x: [r.strip() for r in x.split(",")])
     df["patient_description"] = df["fulltext_processed"].apply(lambda x: x[:TRUNCATION_LIMIT])
     df["_qid"] = df.index
@@ -187,22 +206,28 @@ def run_early_stop(
     lm: CountingLM,
     path: str,
     reaction_orders: dict[int, list[int]] | None = None,
+    *,
+    stop_on_match: bool = True,
+    record_pair_results: bool = False,
 ):
-    """Early-stopping semi-join. One JSONL line per finished article, so reruns resume where they stopped.
+    """Evaluate ordered candidates and write one JSONL record per finished article.
 
     Articles run concurrently; within an article reactions are sequential, which also lets llama-server reuse the
     cached article prefix (the prompt is system + article + reaction)."""
     done = {}
     if os.path.exists(path):
-        for line in open(path):
-            rec = json.loads(line)
-            done[rec["_qid"]] = rec
+        with open(path, encoding="utf-8") as stream:
+            for line in stream:
+                rec = json.loads(line)
+                done[rec["_qid"]] = rec
     lock = threading.Lock()
     reactions = pd.Series(reaction_list, name="reaction")
+    progress_label = "early_stop" if stop_on_match else "all_pairs"
 
     def one(row) -> None:
         t = time.time()
         matched, calls = None, 0
+        pair_results = []
         order = reaction_orders[row["_qid"]] if reaction_orders is not None else range(len(reaction_list))
         for k in order:
             out = pairwise_join(
@@ -217,15 +242,25 @@ def run_early_stop(
                 show_progress_bar=False,
             )
             calls += 1
-            if out.join_results:
-                matched = reaction_list[k]
-                break
+            accepted = bool(out.join_results)
+            if record_pair_results:
+                pair_results.append(accepted)
+            if accepted:
+                if matched is None:
+                    matched = reaction_list[k]
+                if stop_on_match:
+                    break
         rec = {"_qid": int(row["_qid"]), "matched": matched, "lm_calls": calls, "time_s": round(time.time() - t, 1)}
+        if record_pair_results:
+            rec["pair_results"] = pair_results
         with lock:
-            with open(path, "a") as f:
+            with open(path, "a", encoding="utf-8") as f:
                 f.write(json.dumps(rec) + "\n")
             done[rec["_qid"]] = rec
-            print(f"early_stop {len(done)}/{len(articles)}: qid={rec['_qid']} calls={calls} matched={matched}", flush=True)
+            print(
+                f"{progress_label} {len(done)}/{len(articles)}: qid={rec['_qid']} calls={calls} matched={matched}",
+                flush=True,
+            )
 
     todo = [r for r in articles.to_dict("records") if r["_qid"] not in done]
     with ThreadPoolExecutor(EARLY_WORKERS) as ex:
