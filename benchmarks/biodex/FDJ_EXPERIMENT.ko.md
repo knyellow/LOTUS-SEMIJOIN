@@ -7,9 +7,58 @@
 | `all` 대조군 | 필터가 남긴 후보 쌍을 모두 평가합니다. 하나라도 매칭된 논문을 반환합니다. |
 | `first` 실험군 | 같은 후보를 같은 순서로 평가합니다. 첫 매칭에서 해당 논문의 평가를 끝냅니다. |
 
-간손상 라벨 10개와 기존 `paper` 질문을 사용합니다. 필터와 최종 LLM 판정에는 동일한 본문 앞 8,000자를 사용합니다. 필터는 고정된 영문 표현과 동의어의 구문·토큰 일치 점수로 후보를 고릅니다. 본문이 비었거나 특징을 추출할 수 없으면 해당 논문의 후보를 모두 유지합니다. 이 실험은 FDJ의 후보 가지치기 아이디어를 적용한 것으로, 논문의 자동 규칙 학습이나 통계적 품질 보장을 구현 범위에 포함하지 않습니다. [FDJ 논문](https://arxiv.org/html/2512.05399v1)
+간손상 라벨 10개와 기존 `paper` 질문을 사용합니다. 필터와 최종 LLM 판정에는 동일한 본문 앞 8,000자를 사용합니다. 공식 FDJ 경로는 저자 코드로 특징을 설계하고 추출한 뒤 CNF와 임계값을 학습합니다. 검증 직전의 후보를 저장해, 프로젝트의 동일한 LOTUS 70B 판정기로 두 조건을 비교합니다. [FDJ 최종판](https://www.vldb.org/pvldb/vol19/p3048-zeighami.pdf) · [공식 구현](https://github.com/szeighami/FDJ/tree/00fc9a0535e4efeae0125d7501a6d84a22c4d706)
 
-## 실행
+## 공식 FDJ 실행
+
+FDJ와 LOTUS는 NumPy 버전 요구가 달라 별도 Python 환경을 사용합니다. `FDJ_PY`는 공식 FDJ의 `requirements.txt`를 설치한 가상환경의 Python, `LOTUS_PY`는 LOTUS와 `datasets`를 설치한 Python입니다. 공식 FDJ 체크아웃은 위 링크의 커밋에 고정합니다.
+
+Azure OpenAI에서 `o3`, `gpt-4.1`, `text-embedding-3-large` 배포에 접근할 수 있어야 합니다. 인증에는 `AZURE_API_KEY`, `AZURE_API_BASE`, `AZURE_API_VERSION`을 사용합니다. 채팅 모델의 배포 이름이 다를 때는 `--reasoning-model azure/<배포명>`과 `--extraction-model azure/<배포명>`으로 지정합니다. 임베딩 배포명은 저자 코드가 `text-embedding-3-large`로 지정합니다. `--max-budget`은 공식 구현의 응답 후 비용 추정 기준입니다. 이미 전송된 배치나 가격 추정이 지원되지 않는 배포의 청구를 막지는 못합니다.
+
+```bash
+FDJ_ROOT="$HOME/.local/share/lotus-fdj"
+FDJ_PY="$FDJ_ROOT/venv/bin/python"
+LOTUS_PY="$FDJ_ROOT/lotus-venv/bin/python"
+R="$FDJ_ROOT/biodex-study"
+
+# inputs/가 이미 준비되어 있으면 이 명령은 생략합니다.
+"$LOTUS_PY" benchmarks/biodex/fdj_semijoin.py export-upstream \
+  --output-dir "$R/inputs"
+
+: "${FDJ_MAX_BUDGET_USD:?이번 Azure 실험에 사용할 비용 한도를 설정하세요}"
+"$FDJ_PY" benchmarks/biodex/fdj_upstream.py \
+  --upstream-dir "$FDJ_ROOT/upstream" --training "$R/inputs" \
+  --max-budget "$FDJ_MAX_BUDGET_USD" --output-dir "$R/official-fdj"
+
+"$LOTUS_PY" benchmarks/biodex/fdj_semijoin.py import-upstream \
+  --training "$R/inputs" --upstream-run "$R/official-fdj" \
+  --output "$R/candidates.json"
+```
+
+특징 발견과 보정에 사용하는 표본은 BioDEX train에서 뽑고, 후보 생성은 test 첫 250편에 적용합니다. 공식 기본 설정은 학습용 양성 쌍 250개와 음성 쌍 1,500개를 사용하므로 Azure 비용 한도에 먼저 도달할 수 있습니다. 비교 보고서에는 FDJ 학습·후보 생성 시간, 사용량, 조건식, 임계값을 함께 보존합니다. 논문의 평가 비용은 정답으로 판정 호출을 시뮬레이션한 수치이고, 이 경로의 최종 판정 모델은 프로젝트의 70B입니다.
+
+```bash
+export REACTION_SET=liver PROMPT=paper
+: "${LLM_MODEL:?팀 70B 서버의 모델 ID를 hosted_vllm/ID 형식으로 설정하세요}"
+: "${LLM_API_BASE:?팀 70B 서버의 /v1 주소를 설정하세요}"
+export LLM_MODEL LLM_API_BASE
+export EARLY_WORKERS="${EARLY_WORKERS:-8}" LLM_BATCH="${LLM_BATCH:-8}"
+
+"$LOTUS_PY" benchmarks/biodex/fdj_semijoin.py run \
+  --candidates "$R/candidates.json" --mode all --output-dir "$R/all"
+"$LOTUS_PY" benchmarks/biodex/fdj_semijoin.py report \
+  --candidates "$R/candidates.json" --all-run "$R/all" \
+  --output "$R/replay-comparison.json"
+"$LOTUS_PY" benchmarks/biodex/fdj_semijoin.py run \
+  --candidates "$R/candidates.json" --mode first --output-dir "$R/first"
+"$LOTUS_PY" benchmarks/biodex/fdj_semijoin.py report \
+  --candidates "$R/candidates.json" --all-run "$R/all" --first-run "$R/first" \
+  --output "$R/live-comparison.json"
+```
+
+## 이전 어휘 필터 대조군
+
+아래 `prepare` 명령은 고정된 영문 표현과 동의어의 구문·토큰 일치 점수를 사용합니다. 본문이 비었거나 특징을 추출할 수 없으면 해당 논문의 후보를 모두 유지합니다. 공식 FDJ와 비교할 때는 위 공식 경로의 결과와 별도 폴더에 저장합니다.
 
 저장소 루트에서 Python 3.10~3.12의 기존 LOTUS 실험 환경을 사용합니다. 새 환경이 필요하면 활성화된 가상환경에 `python -m pip install -e . datasets`로 설치합니다. 준비는 BioDEX 데이터에 접근할 수 있어야 하며, 실측에는 팀의 LLM 서버가 필요합니다.
 

@@ -39,7 +39,7 @@ jobs:
       - name: Run ruff
         run: >-
           ruff check lotus/ benchmarks/biodex/semijoin_baseline.py benchmarks/biodex/semijoin_pruning.py
-          benchmarks/biodex/fdj_filter.py benchmarks/biodex/fdj_semijoin.py
+          benchmarks/biodex/fdj_filter.py benchmarks/biodex/fdj_semijoin.py benchmarks/biodex/fdj_upstream.py
           tests/test_semijoin_pruning.py tests/test_fdj_semijoin.py
 
       - name: Run mypy

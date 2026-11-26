@@ -1,0 +1,257 @@
+"""Run the pinned official FDJ through candidate selection, before pair verification."""
+
+import argparse
+import csv
+import hashlib
+import importlib
+import json
+import math
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+from unittest.mock import patch
+
+UPSTREAM_COMMIT = "00fc9a0535e4efeae0125d7501a6d84a22c4d706"
+EMBEDDING_MODEL = "text-embedding-3-large"
+AZURE_SETTINGS = ("AZURE_API_KEY", "AZURE_API_BASE", "AZURE_API_VERSION")
+
+
+def sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def write_json(path: Path, value: dict) -> None:
+    def encode_native(item):
+        if hasattr(item, "tolist"):
+            return item.tolist()
+        raise TypeError(f"Cannot serialize {type(item).__name__} in an FDJ artifact.")
+
+    payload = json.dumps(value, indent=2, allow_nan=False, default=encode_native) + "\n"
+    with path.open("x", encoding="utf-8") as stream:
+        stream.write(payload)
+
+
+def upstream_config(upstream_dir: Path) -> dict:
+    commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=upstream_dir, text=True).strip()
+    dirty = subprocess.run(["git", "diff", "--quiet", "HEAD"], cwd=upstream_dir, check=False).returncode
+    if commit != UPSTREAM_COMMIT or dirty:
+        raise ValueError(f"Use an unmodified official FDJ checkout pinned at {UPSTREAM_COMMIT}.")
+    sys.path.insert(0, str(upstream_dir))
+    return json.loads((upstream_dir / "base_conf.json").read_text(encoding="utf-8"))
+
+
+def read_ids(path: Path, id_column: str, text_column: str) -> set[int]:
+    with path.open(encoding="utf-8", newline="") as stream:
+        rows = csv.DictReader(stream)
+        if not {id_column, text_column}.issubset(rows.fieldnames or []):
+            raise ValueError(f"{path.name} must contain {id_column} and {text_column}.")
+        ids = set()
+        for row in rows:
+            id_value = int(row[id_column])
+            if id_value < 0 or id_value in ids or not (row[text_column] or "").strip():
+                raise ValueError(f"{path.name} must have unique nonnegative IDs and nonempty text.")
+            ids.add(id_value)
+    if not ids:
+        raise ValueError(f"{path.name} is empty.")
+    return ids
+
+
+class CandidatesReady(Exception):
+    def __init__(self, pairs):
+        super().__init__("Official FDJ reached its final verification step.")
+        self.pairs = pairs
+
+
+def infer_candidates(feature_module, features, cnf, thresholds, config, models, percentiles):
+    def take_candidates(*_args, pair_indexes_to_join=None, **_kwargs):
+        raise CandidatesReady(pair_indexes_to_join)
+
+    # Only intercept the official test verifier call; all features, thresholds,
+    # and filtering are computed by the upstream implementation.
+    with patch.object(feature_module, "llm_join", take_candidates):
+        try:
+            _, filtered = feature_module.infer_with_featurized_decomposition(
+                features, cnf, thresholds, config, models, neg_perc_data=percentiles
+            )
+        except CandidatesReady as result:
+            return sorted((int(qid), int(index)) for qid, index in result.pairs)
+    if not filtered.empty:
+        raise ValueError("Official FDJ returned candidates without reaching the expected verifier call.")
+    return []
+
+
+def learner_guard(upstream_labeler, max_pairs: int):
+    pairs_seen = 0
+
+    def label(*args, pair_indexes_to_join=None, **kwargs):
+        nonlocal pairs_seen
+        if not pair_indexes_to_join:
+            raise RuntimeError(f"FDJ sampled {pairs_seen} distinct pairs without finding enough positives.")
+        pairs_seen += len(pair_indexes_to_join)
+        if pairs_seen > max_pairs:
+            raise RuntimeError(f"FDJ exceeded the training-labeling limit of {max_pairs} pairs.")
+        return upstream_labeler(*args, pair_indexes_to_join=pair_indexes_to_join, **kwargs)
+
+    return label
+
+
+def run(args):
+    config = upstream_config(args.upstream_dir)
+    input_files = {name: args.training / name for name in ("train.csv", "test.csv", "reactions.csv")}
+    portfolio_path = args.training / "portfolio.json"
+    portfolio = json.loads(portfolio_path.read_text(encoding="utf-8"))
+    input_hashes = {name: sha256(path) for name, path in input_files.items()}
+    expected_hashes = portfolio.get("files_sha256")
+    if expected_hashes is not None and input_hashes != expected_hashes:
+        raise ValueError("The input CSVs differ from the exported portfolio.")
+
+    train_ids = read_ids(input_files["train.csv"], "_qid", "patient_description")
+    test_ids = read_ids(input_files["test.csv"], "_qid", "patient_description")
+    reactions = read_ids(input_files["reactions.csv"], "reaction_index", "reaction")
+    max_train_pairs = len(train_ids) * len(reactions)
+    if args.max_training_pairs is not None:
+        max_train_pairs = min(max_train_pairs, args.max_training_pairs)
+    config.update(
+        left_table_path=str(input_files["train.csv"]),
+        right_table_path=str(input_files["reactions.csv"]),
+        left_col_name="patient_description",
+        right_col_name="reaction",
+        left_col_id="_qid",
+        right_col_id="reaction_index",
+        join_prompt=portfolio["join_prompt"],
+        reasoning_model=args.reasoning_model,
+        model=args.extraction_model,
+        max_budget=args.max_budget,
+    )
+    if args.min_train_pos is not None:
+        config["min_train_pos"] = args.min_train_pos
+    if args.no_train_neg is not None:
+        config["no_train_neg"] = args.no_train_neg
+    if not config["feature_extract_config"]["no_pos_examples_l2"] < config["min_train_pos"] <= max_train_pairs:
+        raise ValueError("Training must supply more positives than the official feature-discovery sample size.")
+    if not config["feature_extract_config"]["no_neg_examples_l2"] < config["no_train_neg"]:
+        raise ValueError("Training must reserve negatives for official threshold selection.")
+    if max_train_pairs < 100 or config["min_train_pos"] + config["no_train_neg"] > len(train_ids) * len(reactions):
+        raise ValueError("The training cross product is too small for the configured official sampling sizes.")
+
+    missing = [name for name in AZURE_SETTINGS if not os.environ.get(name, "").strip()]
+    if missing:
+        raise ValueError("Azure credentials/settings missing: " + ", ".join(missing))
+
+    fdj = importlib.import_module("fdj")
+    feature_module = importlib.import_module("fdj.create_fd.get_join_features")
+    prep_module = importlib.import_module("fdj.utils.prep_data")
+    api = importlib.import_module("fdj.utils.llm_utils")
+    train_config = fdj.JoinConfing.model_validate(config)
+    test_config = train_config.model_copy(update={"left_table_path": str(input_files["test.csv"])})
+    args.output_dir.mkdir(parents=True, exist_ok=False)
+    config_path = args.output_dir / "config.json"
+    write_json(
+        config_path,
+        {
+            "upstream_commit": UPSTREAM_COMMIT,
+            "training": train_config.model_dump(mode="json"),
+            "candidate_inference": test_config.model_dump(mode="json"),
+            "embedding_model": EMBEDDING_MODEL,
+            "max_training_pairs": max_train_pairs,
+        },
+    )
+    budget = api.Budget(args.max_budget)
+    models = api.Models(
+        reasoning=api.LLMModel(args.reasoning_model, budget=budget, verbose=train_config.verbose),
+        extraction=api.LLMModel(args.extraction_model, budget=budget, verbose=train_config.verbose),
+        embedding=api.EmbeddingModel("azure", budget=budget, verbose=train_config.verbose),
+        budget=budget,
+    )
+
+    started = time.perf_counter()
+    bounded_labeling = learner_guard(prep_module.llm_join, max_train_pairs)
+    with patch.object(prep_module, "llm_join", bounded_labeling):
+        features, thresholds, cnf, stats, percentiles = fdj.get_featurized_decomposition(train_config, models)
+    inferred_at = time.perf_counter()
+    pairs = infer_candidates(feature_module, features, cnf, thresholds, test_config, models, percentiles)
+    finished = time.perf_counter()
+    if len(pairs) != len(set(pairs)) or any(qid not in test_ids or ix not in reactions for qid, ix in pairs):
+        raise ValueError("Official FDJ returned duplicate candidates or IDs outside the test portfolio.")
+
+    pairs_path = args.output_dir / "pairs.csv"
+    with pairs_path.open("x", encoding="utf-8", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(("_qid", "reaction_index"))
+        writer.writerows(pairs)
+    summary = {
+        "upstream_commit": UPSTREAM_COMMIT,
+        "portfolio_sha256": sha256(portfolio_path),
+        "files_sha256": input_hashes,
+        "pairs_sha256": sha256(pairs_path),
+        "config_sha256": sha256(config_path),
+        "reasoning_model": args.reasoning_model,
+        "extraction_model": args.extraction_model,
+        "embedding_model": EMBEDDING_MODEL,
+        "max_budget_usd": args.max_budget,
+        "max_training_pairs": max_train_pairs,
+        "min_train_pos": train_config.min_train_pos,
+        "no_train_neg": train_config.no_train_neg,
+        "target_recall": train_config.target_recall,
+        "delta": train_config.delta,
+        "random_seed": train_config.random_seed,
+        "training_pairs_sampled": stats["no_total_sampled"],
+        "candidate_pairs": len(pairs),
+        "training_time_s": inferred_at - started,
+        "candidate_time_s": finished - inferred_at,
+        "elapsed_s": finished - started,
+        "selected_features": features,
+        "rules": stats["all_rules_dict"],
+        "thresholds": {column: float(value) for column, value in thresholds.items()},
+        "cnf": cnf,
+        "usage": models.usage(),
+    }
+    write_json(args.output_dir / "summary.json", summary)
+    print(f"Official FDJ kept {len(pairs)} candidates in {pairs_path}.", flush=True)
+
+
+def positive_int(value: str) -> int:
+    parsed = int(value)
+    if parsed <= 0:
+        raise argparse.ArgumentTypeError("expected a positive integer")
+    return parsed
+
+
+def positive_budget(value: str) -> float:
+    parsed = float(value)
+    if not math.isfinite(parsed) or parsed <= 0:
+        raise argparse.ArgumentTypeError("expected a positive finite USD budget")
+    return parsed
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--upstream-dir", type=Path, required=True)
+    parser.add_argument("--training", type=Path, required=True, help="Directory containing the exported FDJ portfolio.")
+    parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--max-budget", type=positive_budget, required=True, help="Official FDJ usage budget in USD.")
+    parser.add_argument(
+        "--max-training-pairs", type=positive_int, help="Optional ceiling on training pairs sent to Azure."
+    )
+    parser.add_argument(
+        "--min-train-pos", type=positive_int, help="Override the official default of 250 positive pairs."
+    )
+    parser.add_argument(
+        "--no-train-neg", type=positive_int, help="Override the official default of 1,500 negative pairs."
+    )
+    parser.add_argument("--reasoning-model", default="azure/o3")
+    parser.add_argument("--extraction-model", default="azure/gpt-4.1")
+    try:
+        run(parser.parse_args())
+    except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError) as error:
+        parser.exit(1, f"FDJ failed: {error}\n")
+
+
+if __name__ == "__main__":
+    main()

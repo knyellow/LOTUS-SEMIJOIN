@@ -241,5 +241,93 @@ class TestFDJCommandFlow(unittest.TestCase):
             self.assertEqual(baseline.pairwise_join.call_count, 11)
 
 
+class TestFDJUpstreamArtifacts(unittest.TestCase):
+    def setUp(self):
+        stack = contextlib.ExitStack()
+        self.addCleanup(stack.close)
+        directory = stack.enter_context(tempfile.TemporaryDirectory())
+        self.root = Path(directory)
+        self.baseline = load_baseline()
+        self.baseline.LIVER_REACTIONS = ["Liver injury", "Hepatic failure", "Hepatitis"]
+        self.train = pd.DataFrame(
+            [{"_qid": 0, "patient_description": "Train, with a newline\ncontinued.", "reactions_list": ["Hepatitis"]}]
+        )
+        self.test = pd.DataFrame(
+            [
+                {"_qid": 0, "patient_description": "First test article.", "reactions_list": ["Hepatic failure"]},
+                {"_qid": 1, "patient_description": "Second test article.", "reactions_list": ["Liver injury"]},
+                {"_qid": 2, "patient_description": "Third test article.", "reactions_list": []},
+            ]
+        )
+        sources = {"train": self.train, "test": self.test}
+        self.baseline.load_articles = Mock(side_effect=lambda n, *, split, revision: sources[split][:n])
+        stack.enter_context(patch.dict(sys.modules, {"semijoin_baseline": self.baseline}))
+        stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
+        self.inputs = self.root / "biodex"
+        self.upstream = self.root / "upstream"
+        self.upstream.mkdir()
+        self.output = self.root / "candidates.json"
+        fdj.export_upstream(SimpleNamespace(output_dir=self.inputs, n_articles=3, n_train_articles=None))
+
+    def write_upstream_result(self, pair_rows, *, candidate_pairs):
+        pairs = self.upstream / "pairs.csv"
+        pairs.write_text("_qid,reaction_index\n" + pair_rows, encoding="utf-8")
+        config = self.upstream / "config.json"
+        config.write_text("{}\n", encoding="utf-8")
+        summary = {
+            "upstream_commit": fdj.UPSTREAM_COMMIT,
+            "portfolio_sha256": fdj.file_digest(self.inputs / "portfolio.json"),
+            "files_sha256": fdj.read_json(self.inputs / "portfolio.json")["files_sha256"],
+            "pairs_sha256": fdj.file_digest(pairs),
+            "config_sha256": fdj.file_digest(config),
+            "candidate_pairs": candidate_pairs,
+            "target_recall": 0.9,
+            "delta": 0.1,
+            "min_train_pos": 250,
+            "elapsed_s": 1.5,
+        }
+        (self.upstream / "summary.json").write_text(json.dumps(summary), encoding="utf-8")
+
+    def import_result(self):
+        fdj.import_upstream(SimpleNamespace(training=self.inputs, upstream_run=self.upstream, output=self.output))
+
+    def test_exports_disjoint_splits_and_imports_sorted_candidates_including_empty_articles(self):
+        portfolio = fdj.read_json(self.inputs / "portfolio.json")
+        self.assertEqual(portfolio["dataset_revision"], fdj.DATASET_REVISION)
+        self.assertEqual(portfolio["inputs"]["train"]["n_articles"], 1)
+        self.assertEqual(portfolio["inputs"]["test"]["n_articles"], 3)
+        for split, frame in (("train", self.train), ("test", self.test)):
+            exported = pd.read_csv(self.inputs / f"{split}.csv")
+            pd.testing.assert_frame_equal(exported, frame[["_qid", "patient_description"]])
+        for filename, checksum in portfolio["files_sha256"].items():
+            self.assertEqual(checksum, fdj.file_digest(self.inputs / filename))
+
+        self.write_upstream_result("2,1\n0,2\n0,1\n", candidate_pairs=3)
+        self.import_result()
+        candidates = fdj.load_candidates(self.output)
+        self.assertEqual(candidates["filter"], fdj.UPSTREAM_FILTER)
+        self.assertEqual([row["candidates"] for row in candidates["articles"]], [[1, 2], [], [1]])
+        self.assertEqual(fdj.candidate_counts(candidates)["gold_positive_articles_without_candidate_ids"], [1])
+        self.assertEqual(candidates["calibration"]["target_recall"], 0.9)
+        self.assertEqual(
+            [call.kwargs for call in self.baseline.load_articles.call_args_list],
+            [{"split": split, "revision": fdj.DATASET_REVISION} for split in ("train", "test", "test")],
+        )
+
+    def test_rejects_tampered_pairs_even_when_csv_is_well_formed(self):
+        self.write_upstream_result("0,1\n", candidate_pairs=1)
+        with (self.upstream / "pairs.csv").open("a", encoding="utf-8") as pairs:
+            pairs.write("0,2\n")
+        with self.assertRaisesRegex(ValueError, "does not match"):
+            self.import_result()
+        self.assertFalse(self.output.exists())
+
+    def test_rejects_duplicate_pairs_even_when_manifest_digest_matches(self):
+        self.write_upstream_result("0,1\n0,1\n", candidate_pairs=2)
+        with self.assertRaisesRegex(ValueError, "duplicate FDJ pair"):
+            self.import_result()
+        self.assertFalse(self.output.exists())
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,6 +1,8 @@
 """Compare exhaustive refinement and first-witness stopping on the same BioDEX candidates."""
 
 import argparse
+import csv
+import hashlib
 import json
 import math
 import os
@@ -12,7 +14,14 @@ from fdj_filter import FILTER_ID, calibrate, score_article, select_candidates
 from semijoin_pruning import article_digest, digest, output_lock, read_json, read_progress
 
 DATASET_REVISION = "01a5dacdabd144a120af04931a11a99febd48432"
+UPSTREAM_COMMIT = "00fc9a0535e4efeae0125d7501a6d84a22c4d706"
+UPSTREAM_FILTER = "fdj_upstream"
 MODES = ("all", "first")
+UPSTREAM_JOIN_PROMPT = (
+    "Can the condition in {right_column_name} be found in the medical article in {left_column_name}? "
+    "Determine if the condition is described in the medical article, considering the context and meaning "
+    "beyond just the presence of individual words."
+)
 
 
 def write_new_json(path: Path, value: dict) -> None:
@@ -36,6 +45,105 @@ def gold_rows(articles, reactions: list[str]) -> list[dict]:
         }
         for row in articles.to_dict("records")
     ]
+
+
+def file_digest(path: Path) -> str:
+    with path.open("rb") as stream:
+        result = hashlib.sha256()
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            result.update(block)
+    return result.hexdigest()
+
+
+def export_upstream(args) -> None:
+    started = time.perf_counter()
+    import semijoin_baseline as baseline
+
+    args.output_dir.mkdir(parents=True)
+    reactions = baseline.LIVER_REACTIONS
+    inputs = {}
+    for split, limit in (("train", args.n_train_articles), ("test", args.n_articles)):
+        articles = baseline.load_articles(limit, split=split, revision=DATASET_REVISION)
+        if not len(articles) or (limit is not None and len(articles) != limit):
+            raise ValueError(f"Requested {limit} {split} articles, found {len(articles)}.")
+        articles[["_qid", "patient_description"]].to_csv(args.output_dir / f"{split}.csv", index=False)
+        inputs[split] = {"n_articles": len(articles), "input_sha256": article_digest(articles)}
+    with (args.output_dir / "reactions.csv").open("x", encoding="utf-8", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["reaction_index", "reaction"])
+        writer.writerows(enumerate(reactions))
+    manifest = {
+        "dataset_revision": DATASET_REVISION,
+        "truncation_characters": baseline.TRUNCATION_LIMIT,
+        "reactions": reactions,
+        "join_prompt": UPSTREAM_JOIN_PROMPT,
+        "inputs": inputs,
+        "files_sha256": {
+            filename: file_digest(args.output_dir / filename) for filename in ("train.csv", "test.csv", "reactions.csv")
+        },
+        "export_time_s": time.perf_counter() - started,
+    }
+    write_new_json(args.output_dir / "portfolio.json", manifest)
+    print(json.dumps({"inputs": inputs, "n_reactions": len(reactions)}, indent=2))
+
+
+def import_upstream(args) -> None:
+    started = time.perf_counter()
+    import semijoin_baseline as baseline
+
+    if args.output.exists():
+        raise ValueError("Candidate output already exists; choose a new path.")
+    portfolio_path = args.training / "portfolio.json"
+    portfolio = read_json(portfolio_path)
+    upstream = read_json(args.upstream_run / "summary.json")
+    pair_path = args.upstream_run / "pairs.csv"
+    config_path = args.upstream_run / "config.json"
+    if (
+        portfolio["dataset_revision"] != DATASET_REVISION
+        or portfolio["truncation_characters"] != baseline.TRUNCATION_LIMIT
+        or portfolio["reactions"] != baseline.LIVER_REACTIONS
+        or portfolio["join_prompt"] != UPSTREAM_JOIN_PROMPT
+        or upstream["upstream_commit"] != UPSTREAM_COMMIT
+        or upstream["portfolio_sha256"] != file_digest(portfolio_path)
+        or upstream["files_sha256"] != portfolio["files_sha256"]
+        or upstream["pairs_sha256"] != file_digest(pair_path)
+        or upstream["config_sha256"] != file_digest(config_path)
+    ):
+        raise ValueError("FDJ candidate output does not match the pinned upstream code and BioDEX inputs.")
+    source = portfolio["inputs"]["test"]
+    articles = baseline.load_articles(source["n_articles"], split="test", revision=DATASET_REVISION)
+    if len(articles) != source["n_articles"] or article_digest(articles) != source["input_sha256"]:
+        raise ValueError("The pinned test data differs from the exported FDJ input.")
+
+    rows = gold_rows(articles, portfolio["reactions"])
+    orders = {row["_qid"]: set() for row in rows}
+    with pair_path.open(encoding="utf-8", newline="") as stream:
+        reader = csv.DictReader(stream)
+        if reader.fieldnames != ["_qid", "reaction_index"]:
+            raise ValueError("FDJ pair CSV must have _qid and reaction_index columns.")
+        for pair in reader:
+            qid, label = int(pair["_qid"]), int(pair["reaction_index"])
+            if qid not in orders or label not in range(len(portfolio["reactions"])) or label in orders[qid]:
+                raise ValueError(f"Invalid or duplicate FDJ pair: ({qid}, {label}).")
+            orders[qid].add(label)
+    if sum(map(len, orders.values())) != upstream["candidate_pairs"]:
+        raise ValueError("FDJ pair CSV does not match the candidate count recorded by upstream.")
+    for row in rows:
+        row["candidates"] = sorted(orders[row["_qid"]])
+    candidates = {
+        "filter": UPSTREAM_FILTER,
+        "dataset_revision": DATASET_REVISION,
+        "split": "test",
+        "truncation_characters": baseline.TRUNCATION_LIMIT,
+        "input_sha256": source["input_sha256"],
+        "reactions": portfolio["reactions"],
+        "calibration": {key: upstream[key] for key in ("target_recall", "delta", "min_train_pos")},
+        "articles": rows,
+        "upstream": upstream,
+        "preparation_time_s": portfolio["export_time_s"] + upstream["elapsed_s"] + time.perf_counter() - started,
+    }
+    write_new_json(args.output, candidates)
+    print(json.dumps(candidate_counts(candidates), indent=2))
 
 
 def prepare(args) -> None:
@@ -77,7 +185,7 @@ def prepare(args) -> None:
 def load_candidates(path: Path) -> dict:
     candidates = read_json(path)
     if (
-        candidates["filter"] != FILTER_ID
+        candidates["filter"] not in (FILTER_ID, UPSTREAM_FILTER)
         or candidates["dataset_revision"] != DATASET_REVISION
         or candidates["split"] not in ("test", "train")
     ):
@@ -229,6 +337,8 @@ def run(args) -> None:
         or candidates["truncation_characters"] != baseline.TRUNCATION_LIMIT
     ):
         raise ValueError("Candidate artifact uses a different reaction panel or text prefix size.")
+    if candidates["filter"] == UPSTREAM_FILTER and not (os.environ.get("LLM_MODEL") and os.environ.get("LLM_API_BASE")):
+        raise ValueError("Set LLM_MODEL and LLM_API_BASE to the project's judge before evaluating official FDJ candidates.")
     manifest = run_manifest(candidates, args.mode, baseline)
     directory = args.output_dir
     directory.mkdir(parents=True, exist_ok=True)
@@ -306,6 +416,7 @@ def report(args) -> None:
     replay.update(usage=None, evaluation_time_s=None, run_time_s=None, total_with_preparation_time_s=None)
     comparison = {
         "candidates_sha256": manifest["candidates_sha256"],
+        "filter": candidates["filter"],
         "split": candidates["split"],
         "calibration": candidates["calibration"],
         "candidate_preparation_time_s": candidates["preparation_time_s"],
@@ -315,6 +426,8 @@ def report(args) -> None:
         "all": all_summary,
         "replay_first": replay,
     }
+    if candidates["filter"] == UPSTREAM_FILTER:
+        comparison["upstream"] = candidates["upstream"]
     if args.first_run is not None:
         first_manifest, _, live = completed_run(candidates, args.first_run, "first")
         if manifest["llm"] != first_manifest["llm"]:
@@ -334,12 +447,22 @@ def report(args) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    preparation = commands.add_parser("prepare", help="Calibrate on validation and save a new candidate file.")
+    preparation = commands.add_parser("prepare", help="Prepare candidates for the earlier lexical filter control.")
     preparation.add_argument("--split", choices=["test", "train"], default="test")
     preparation.add_argument("--n-articles", type=int, default=250)
     preparation.add_argument("--target-retention", type=float, default=1.0)
     preparation.add_argument("--output", type=Path, required=True)
     preparation.set_defaults(action=prepare)
+    export = commands.add_parser("export-upstream", help="Export pinned BioDEX train and test CSVs for official FDJ.")
+    export.add_argument("--n-articles", type=int, default=250)
+    export.add_argument("--n-train-articles", type=int)
+    export.add_argument("--output-dir", type=Path, required=True)
+    export.set_defaults(action=export_upstream)
+    upstream = commands.add_parser("import-upstream", help="Import official FDJ survivors into the LOTUS benchmark.")
+    upstream.add_argument("--training", type=Path, required=True)
+    upstream.add_argument("--upstream-run", type=Path, required=True)
+    upstream.add_argument("--output", type=Path, required=True)
+    upstream.set_defaults(action=import_upstream)
     evaluation = commands.add_parser("run", help="Run or resume live pair evaluation.")
     evaluation.add_argument("--candidates", type=Path, required=True)
     evaluation.add_argument("--mode", choices=MODES, required=True)
@@ -352,9 +475,12 @@ def main() -> None:
     comparison.add_argument("--output", type=Path, required=True)
     comparison.set_defaults(action=report)
     args = parser.parse_args()
-    if args.command == "prepare":
+    if args.command in ("prepare", "export-upstream"):
         if args.n_articles <= 0:
             parser.error("--n-articles must be positive.")
+    if args.command == "export-upstream" and args.n_train_articles is not None and args.n_train_articles <= 0:
+        parser.error("--n-train-articles must be positive.")
+    if args.command == "prepare":
         if not math.isfinite(args.target_retention) or not 0 < args.target_retention <= 1:
             parser.error("--target-retention must be in (0, 1].")
     args.action(args)
