@@ -15,7 +15,7 @@ FDJ와 LOTUS는 NumPy 버전 요구가 달라 별도 Python 환경을 사용합�
 
 특징 설계, 학습용 쌍 라벨링, 특징 추출은 `llama-server`의 OpenAI 호환 `/v1`에 연결합니다. 기본으로 세 작업 모두 `LLM_MODEL`에 지정한 Llama 모델을 사용합니다. 서버에서 인증을 요구하면 `HOSTED_VLLM_API_KEY`를 설정합니다. 특징 유사도는 공식 FDJ의 로컬 임베딩 경로에서 `intfloat/e5-base-v2`를 CPU로 실행해 계산합니다. 이 설정은 공식 FDJ 알고리즘을 Llama·E5로 평가하는 실험입니다. [FDJ 논문의 모델 설정](https://www.vldb.org/pvldb/vol19/p3048-zeighami.pdf#page=10)
 
-FDJ 학습에는 JSON 응답과 `Yes/No` 토큰 로그 확률이 필요합니다. `--check-models`로 후보 생성 전에 두 기능을 확인할 수 있습니다. 특징 설계는 여러 논문을 한 프롬프트에 넣으므로, 서버가 슬롯당 허용하는 문맥 길이도 입력에 맞아야 합니다.
+FDJ 학습에는 JSON 응답과 `Yes/No` 토큰 로그 확률이 필요합니다. `--check-models`로 후보 생성 전에 두 기능을 확인할 수 있습니다. 특징 추출 요청에는 공식 FDJ 파서가 읽는 `output` 필드를 요구하는 JSON 스키마를 사용합니다. 특징 설계는 여러 논문을 한 프롬프트에 넣으므로, 서버가 슬롯당 허용하는 문맥 길이도 입력에 맞아야 합니다.
 
 ```bash
 FDJ_ROOT="$HOME/.local/share/lotus-fdj"
@@ -44,6 +44,8 @@ export LLM_MODEL LLM_API_BASE
 ```
 
 특징 발견과 보정에 사용하는 표본은 BioDEX train에서 뽑고, 후보 생성은 test 첫 250편에 적용합니다. 공식 기본 설정은 양성 쌍 250개와 음성 쌍 1,500개를 사용합니다. 양성이 드문 데이터에서 Llama로 양성 표본을 찾는 데 많은 판정이 필요할 수 있습니다. 실험 시간에 제한이 있으면 `--max-training-pairs`로 학습용 판정 요청 수의 상한을 지정할 수 있습니다. 비교 보고서에는 FDJ 학습·후보 생성 시간, 사용량, 조건식, 임계값을 보존합니다.
+
+선택된 조건이 하나도 없으면 빈 CNF는 모든 후보를 유지합니다. 이 경우 보고서에 조건식과 임계값이 비어 있고 가지치기 제거량이 0으로 표시됩니다.
 
 ```bash
 export REACTION_SET=liver PROMPT=paper

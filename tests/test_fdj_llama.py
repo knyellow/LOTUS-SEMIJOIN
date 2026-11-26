@@ -105,6 +105,23 @@ class TestFDJLlama(unittest.TestCase):
         self.assertNotIn("timeout", first)
         self.assertEqual(model.usage()["total_tokens"], 30)
 
+    def test_official_feature_extraction_requires_the_output_field(self):
+        with completion_server(lambda _payload: (200, completion('{"output":["finding"]}'))) as (url, requests):
+            model = fdj_llama.LlamaModel("test-llama", url)
+            response = model.forward(
+                [
+                    [
+                        {"role": "system", "content": fdj_llama.FDJ_EXTRACTION_PREFIX + "patient_description."},
+                        {"role": "user", "content": "Extract findings."},
+                    ]
+                ],
+                response_format={"type": "json_object"},
+            )[0]
+        self.assertEqual(json.loads(response.choices[0].message.content), {"output": ["finding"]})
+        response_format = requests[0][2]["response_format"]
+        self.assertEqual(response_format["type"], "json_schema")
+        self.assertEqual(response_format["json_schema"]["schema"]["required"], ["output"])
+
     def test_missing_or_malformed_verdict_and_http_errors_fail_materially(self):
         malformed = (
             (200, completion("Yes")),

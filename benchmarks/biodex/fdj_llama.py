@@ -11,6 +11,21 @@ from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
+FDJ_EXTRACTION_PREFIX = "You are a helpful assistant. Your task is to perform an operation on a "
+FDJ_EXTRACTION_FORMAT = {
+    "type": "json_schema",
+    "json_schema": {
+        "name": "fdj_extraction",
+        "strict": True,
+        "schema": {
+            "type": "object",
+            "properties": {"output": {}},
+            "required": ["output"],
+            "additionalProperties": False,
+        },
+    },
+}
+
 
 def _message_dict(message):
     if isinstance(message, Mapping):
@@ -79,6 +94,16 @@ class LlamaModel:
 
     def _complete(self, messages, options):
         payload = {**options, "model": self.name, "messages": [_message_dict(message) for message in messages]}
+        # The pinned FDJ extraction parser indexes answer["output"]. JSON mode
+        # alone allows well-formed responses that omit that required field.
+        first = payload["messages"][0] if payload["messages"] else {}
+        if (
+            payload.get("response_format") == {"type": "json_object"}
+            and first.get("role") == "system"
+            and isinstance(first.get("content"), str)
+            and first["content"].startswith(FDJ_EXTRACTION_PREFIX)
+        ):
+            payload["response_format"] = FDJ_EXTRACTION_FORMAT
         request = Request(self._endpoint, data=json.dumps(payload).encode("utf-8"), headers=self._headers)
         with self._lock:
             self._requests += 1

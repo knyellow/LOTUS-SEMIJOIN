@@ -102,6 +102,15 @@ def learner_guard(upstream_labeler, max_pairs: int):
     return label
 
 
+def thresholds_with_empty_cnf(upstream_thresholds):
+    def select(samples, columns, *args, **kwargs):
+        # An empty conjunction accepts every pair and has no thresholds.
+        # Upstream's threshold search cannot stack zero feature columns.
+        return upstream_thresholds(samples, columns, *args, **kwargs) if columns else {}
+
+    return select
+
+
 def run(args):
     run_started = time.perf_counter()
     config = upstream_config(args.upstream_dir)
@@ -187,7 +196,11 @@ def run(args):
 
     started = time.perf_counter()
     bounded_labeling = learner_guard(prep_module.llm_join, max_train_pairs)
-    with patch.object(prep_module, "llm_join", bounded_labeling):
+    select_thresholds = thresholds_with_empty_cnf(feature_module.get_thresholds)
+    with (
+        patch.object(prep_module, "llm_join", bounded_labeling),
+        patch.object(feature_module, "get_thresholds", select_thresholds),
+    ):
         features, thresholds, cnf, stats, percentiles = fdj.get_featurized_decomposition(train_config, models)
     inferred_at = time.perf_counter()
     pairs = infer_candidates(feature_module, features, cnf, thresholds, test_config, models, percentiles)

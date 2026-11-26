@@ -17,6 +17,19 @@ from test_semijoin_pruning import BENCHMARK, load_baseline
 with patch.object(sys, "path", [str(BENCHMARK), *sys.path]):
     fdj_filter = importlib.import_module("fdj_filter")
     fdj = importlib.import_module("fdj_semijoin")
+    fdj_upstream = importlib.import_module("fdj_upstream")
+
+
+class TestFDJUpstreamThresholds(unittest.TestCase):
+    def test_empty_cnf_has_no_thresholds_and_nonempty_cnf_uses_official_search(self):
+        official = Mock(return_value={"score": 0.5})
+        thresholds = fdj_upstream.thresholds_with_empty_cnf(official)
+        samples = object()
+        config = object()
+        self.assertEqual(thresholds(samples, [], 100, 200, config), {})
+        official.assert_not_called()
+        self.assertEqual(thresholds(samples, ["score"], 100, 200, config), {"score": 0.5})
+        official.assert_called_once_with(samples, ["score"], 100, 200, config)
 
 
 class TestFDJFilter(unittest.TestCase):
