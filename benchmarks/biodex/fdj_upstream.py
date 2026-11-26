@@ -13,9 +13,10 @@ import time
 from pathlib import Path
 from unittest.mock import patch
 
+from fdj_llama import LlamaModel
+
 UPSTREAM_COMMIT = "00fc9a0535e4efeae0125d7501a6d84a22c4d706"
-EMBEDDING_MODEL = "text-embedding-3-large"
-AZURE_SETTINGS = ("AZURE_API_KEY", "AZURE_API_BASE", "AZURE_API_VERSION")
+EMBEDDING_MODEL = "intfloat/e5-base-v2"
 
 
 def sha256(path: Path) -> str:
@@ -102,6 +103,7 @@ def learner_guard(upstream_labeler, max_pairs: int):
 
 
 def run(args):
+    run_started = time.perf_counter()
     config = upstream_config(args.upstream_dir)
     input_files = {name: args.training / name for name in ("train.csv", "test.csv", "reactions.csv")}
     portfolio_path = args.training / "portfolio.json"
@@ -127,7 +129,7 @@ def run(args):
         join_prompt=portfolio["join_prompt"],
         reasoning_model=args.reasoning_model,
         model=args.extraction_model,
-        max_budget=args.max_budget,
+        max_budget=None,
     )
     if args.min_train_pos is not None:
         config["min_train_pos"] = args.min_train_pos
@@ -140,9 +142,20 @@ def run(args):
     if max_train_pairs < 100 or config["min_train_pos"] + config["no_train_neg"] > len(train_ids) * len(reactions):
         raise ValueError("The training cross product is too small for the configured official sampling sizes.")
 
-    missing = [name for name in AZURE_SETTINGS if not os.environ.get(name, "").strip()]
-    if missing:
-        raise ValueError("Azure credentials/settings missing: " + ", ".join(missing))
+    # The Llama server runs separately. Leave its GPU allocation available by
+    # keeping the official SentenceTransformer embedding backend on CPU here.
+    os.environ["CUDA_VISIBLE_DEVICES"] = ""
+    api_key = os.environ.get("HOSTED_VLLM_API_KEY")
+    reasoning = LlamaModel(args.reasoning_model, args.llm_api_base, api_key, args.llm_workers, args.timeout)
+    extraction = LlamaModel(args.extraction_model, args.llm_api_base, api_key, args.llm_workers, args.timeout)
+    preflight_at = time.perf_counter()
+    extraction.preflight()
+    if reasoning.name != extraction.name:
+        reasoning.preflight()
+    preflight_time = time.perf_counter() - preflight_at
+    if args.check_models:
+        print("Llama endpoint passed JSON output and Yes/No log-probability checks.")
+        return
 
     fdj = importlib.import_module("fdj")
     feature_module = importlib.import_module("fdj.create_fd.get_join_features")
@@ -158,16 +171,18 @@ def run(args):
             "upstream_commit": UPSTREAM_COMMIT,
             "training": train_config.model_dump(mode="json"),
             "candidate_inference": test_config.model_dump(mode="json"),
-            "embedding_model": EMBEDDING_MODEL,
+            "embedding_model": args.embedding_model,
+            "embedding_device": "cpu",
+            "llm_backend": "llama_cpp",
+            "llm_endpoint_sha256": hashlib.sha256(args.llm_api_base.encode()).hexdigest(),
+            "llm_workers": args.llm_workers,
             "max_training_pairs": max_train_pairs,
         },
     )
-    budget = api.Budget(args.max_budget)
     models = api.Models(
-        reasoning=api.LLMModel(args.reasoning_model, budget=budget, verbose=train_config.verbose),
-        extraction=api.LLMModel(args.extraction_model, budget=budget, verbose=train_config.verbose),
-        embedding=api.EmbeddingModel("azure", budget=budget, verbose=train_config.verbose),
-        budget=budget,
+        reasoning=reasoning,
+        extraction=extraction,
+        embedding=api.EmbeddingModel(args.embedding_model, verbose=train_config.verbose),
     )
 
     started = time.perf_counter()
@@ -193,8 +208,9 @@ def run(args):
         "config_sha256": sha256(config_path),
         "reasoning_model": args.reasoning_model,
         "extraction_model": args.extraction_model,
-        "embedding_model": EMBEDDING_MODEL,
-        "max_budget_usd": args.max_budget,
+        "embedding_model": args.embedding_model,
+        "embedding_device": "cpu",
+        "llm_backend": "llama_cpp",
         "max_training_pairs": max_train_pairs,
         "min_train_pos": train_config.min_train_pos,
         "no_train_neg": train_config.no_train_neg,
@@ -205,7 +221,8 @@ def run(args):
         "candidate_pairs": len(pairs),
         "training_time_s": inferred_at - started,
         "candidate_time_s": finished - inferred_at,
-        "elapsed_s": finished - started,
+        "elapsed_s": finished - run_started,
+        "preflight_time_s": preflight_time,
         "selected_features": features,
         "rules": stats["all_rules_dict"],
         "thresholds": {column: float(value) for column, value in thresholds.items()},
@@ -223,10 +240,10 @@ def positive_int(value: str) -> int:
     return parsed
 
 
-def positive_budget(value: str) -> float:
+def positive_timeout(value: str) -> float:
     parsed = float(value)
     if not math.isfinite(parsed) or parsed <= 0:
-        raise argparse.ArgumentTypeError("expected a positive finite USD budget")
+        raise argparse.ArgumentTypeError("expected a positive finite timeout in seconds")
     return parsed
 
 
@@ -235,9 +252,8 @@ def main():
     parser.add_argument("--upstream-dir", type=Path, required=True)
     parser.add_argument("--training", type=Path, required=True, help="Directory containing the exported FDJ portfolio.")
     parser.add_argument("--output-dir", type=Path, required=True)
-    parser.add_argument("--max-budget", type=positive_budget, required=True, help="Official FDJ usage budget in USD.")
     parser.add_argument(
-        "--max-training-pairs", type=positive_int, help="Optional ceiling on training pairs sent to Azure."
+        "--max-training-pairs", type=positive_int, help="Optional ceiling on training pairs sent to the Llama server."
     )
     parser.add_argument(
         "--min-train-pos", type=positive_int, help="Override the official default of 250 positive pairs."
@@ -245,10 +261,23 @@ def main():
     parser.add_argument(
         "--no-train-neg", type=positive_int, help="Override the official default of 1,500 negative pairs."
     )
-    parser.add_argument("--reasoning-model", default="azure/o3")
-    parser.add_argument("--extraction-model", default="azure/gpt-4.1")
+    model = os.environ.get("LLM_MODEL", "").removeprefix("hosted_vllm/")
+    parser.add_argument("--llm-api-base", default=os.environ.get("LLM_API_BASE"), help="Llama server URL ending in /v1.")
+    parser.add_argument("--reasoning-model", default=model, help="Llama server model ID for feature design.")
+    parser.add_argument("--extraction-model", default=model, help="Llama server model ID for labels and extractions.")
+    parser.add_argument("--embedding-model", default=EMBEDDING_MODEL, help="Local SentenceTransformer model ID or path.")
+    parser.add_argument("--llm-workers", type=positive_int, default=4, help="Concurrent chat requests to the server.")
+    parser.add_argument("--timeout", type=positive_timeout, default=120.0, help="Per-request client timeout in seconds.")
+    parser.add_argument("--check-models", action="store_true", help="Test JSON and log probabilities without learning.")
+    args = parser.parse_args()
+    if not (args.llm_api_base and args.reasoning_model and args.extraction_model):
+        parser.error("Set LLM_API_BASE and LLM_MODEL for the Llama server, or pass the endpoint and model IDs explicitly.")
+    if args.embedding_model.casefold() == "azure":
+        parser.error("Use a local SentenceTransformer embedding model.")
+    if args.output_dir.exists() and not args.check_models:
+        parser.error("Output directory already exists; choose a new path.")
     try:
-        run(parser.parse_args())
+        run(args)
     except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"FDJ failed: {error}\n")
 

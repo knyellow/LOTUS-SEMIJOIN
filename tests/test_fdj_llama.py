@@ -1,0 +1,125 @@
+"""Offline tests of the FDJ Llama chat completion adapter."""
+
+import importlib.util
+import json
+import math
+import threading
+import unittest
+from contextlib import contextmanager
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from types import SimpleNamespace
+
+BENCHMARK = Path(__file__).resolve().parents[1] / "benchmarks" / "biodex"
+SPEC = importlib.util.spec_from_file_location("fdj_llama_test", BENCHMARK / "fdj_llama.py")
+fdj_llama = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(fdj_llama)
+
+
+@contextmanager
+def completion_server(responder):
+    requests = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            requests.append((self.path, self.headers.get("Authorization"), payload))
+            status, result = responder(payload)
+            response = json.dumps(result).encode()
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(response)))
+            self.end_headers()
+            self.wfile.write(response)
+
+        def log_message(self, *_):
+            pass
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+        thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True)
+        thread.start()
+        try:
+            yield f"http://127.0.0.1:{server.server_port}/v1", requests
+        finally:
+            server.shutdown()
+            thread.join()
+
+
+def completion(content, logprobs=None):
+    return {
+        "choices": [{"message": {"role": "assistant", "content": content}, "logprobs": logprobs}],
+        "usage": {"prompt_tokens": 14, "completion_tokens": 1},
+    }
+
+
+class TestFDJLlama(unittest.TestCase):
+    def test_preflight_and_variant_probabilities(self):
+        def respond(payload):
+            if payload.get("logprobs"):
+                first = {
+                    "token": " YES",
+                    "logprob": math.log(0.6),
+                    "top_logprobs": [
+                        {"token": "Yes", "logprob": math.log(0.2)},
+                        {"token": "No", "logprob": math.log(0.1)},
+                    ],
+                }
+                return 200, completion(" YES", {"content": [first]})
+            return 200, completion('{"ok":true}')
+
+        with completion_server(respond) as (url, requests):
+            model = fdj_llama.LlamaModel("test-llama", url, api_key="test-credential")
+            model.preflight()
+            response = model.forward(
+                [[{"role": "user", "content": "Verdict?"}]], logprobs=True, top_logprobs=5, seed=7
+            )[0]
+
+        probs = {item.token: math.exp(item.logprob) for item in response.choices[0].logprobs.content[0].top_logprobs}
+        self.assertAlmostEqual(probs["Yes"], 0.8)
+        self.assertAlmostEqual(probs["No"], 0.1)
+        self.assertEqual(model.usage()["total_tokens"], 45)
+        self.assertEqual(model.usage()["cache_misses"], 3)
+        self.assertEqual([item[:2] for item in requests], [("/v1/chat/completions", "Bearer test-credential")] * 3)
+        self.assertEqual(requests[1][2]["response_format"], {"type": "json_object"})
+        self.assertEqual(requests[2][2]["max_tokens"], 1)
+        self.assertEqual(requests[2][2]["top_logprobs"], 5)
+        self.assertEqual(requests[2][2]["seed"], 7)
+
+    def test_message_objects_and_parallel_results_keep_input_order(self):
+        def respond(payload):
+            return 200, completion(payload["messages"][-1]["content"])
+
+        with completion_server(respond) as (url, requests):
+            model = fdj_llama.LlamaModel("test-llama", url, workers=2)
+            response = model.forward(
+                [
+                    [SimpleNamespace(role="assistant", content="Earlier"), {"role": "user", "content": "first"}],
+                    [{"role": "user", "content": "second"}],
+                ],
+                batch_size=2,
+                timeout=15,
+            )
+        self.assertEqual([result.choices[0].message.content for result in response], ["first", "second"])
+        first = next(payload for _, _, payload in requests if payload["messages"][-1]["content"] == "first")
+        self.assertEqual(first["messages"][0], {"role": "assistant", "content": "Earlier"})
+        self.assertNotIn("timeout", first)
+        self.assertEqual(model.usage()["total_tokens"], 30)
+
+    def test_missing_or_malformed_verdict_and_http_errors_fail_materially(self):
+        malformed = (
+            (200, completion("Yes")),
+            (200, completion("Maybe", {"content": [{"token": "Maybe", "logprob": 0, "top_logprobs": []}]})),
+            (503, {"error": "internal"}),
+        )
+        for result in malformed:
+            with (
+                self.subTest(result=result),
+                completion_server(lambda _payload: result) as (url, _),
+                self.assertRaisesRegex(RuntimeError, "log probabilities|HTTP 503"),
+            ):
+                model = fdj_llama.LlamaModel("test-llama", url)
+                model.forward([[{"role": "user", "content": "Verdict?"}]], logprobs=True)
+
+
+if __name__ == "__main__":
+    unittest.main()

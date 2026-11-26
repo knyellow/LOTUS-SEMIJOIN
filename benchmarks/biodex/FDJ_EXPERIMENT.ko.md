@@ -9,11 +9,13 @@
 
 간손상 라벨 10개와 기존 `paper` 질문을 사용합니다. 필터와 최종 LLM 판정에는 동일한 본문 앞 8,000자를 사용합니다. 공식 FDJ 경로는 저자 코드로 특징을 설계하고 추출한 뒤 CNF와 임계값을 학습합니다. 검증 직전의 후보를 저장해, 프로젝트의 동일한 LOTUS 70B 판정기로 두 조건을 비교합니다. [FDJ 최종판](https://www.vldb.org/pvldb/vol19/p3048-zeighami.pdf) · [공식 구현](https://github.com/szeighami/FDJ/tree/00fc9a0535e4efeae0125d7501a6d84a22c4d706)
 
-## 공식 FDJ 실행
+## 공식 FDJ 코드와 Llama로 실행
 
-FDJ와 LOTUS는 NumPy 버전 요구가 달라 별도 Python 환경을 사용합니다. `FDJ_PY`는 공식 FDJ의 `requirements.txt`를 설치한 가상환경의 Python, `LOTUS_PY`는 LOTUS와 `datasets`를 설치한 Python입니다. 공식 FDJ 체크아웃은 위 링크의 커밋에 고정합니다.
+FDJ와 LOTUS는 NumPy 버전 요구가 달라 별도 Python 환경을 사용합니다. `FDJ_PY` 환경에는 공식 FDJ의 `requirements.txt`, CPU PyTorch, SentenceTransformers를 설치합니다. `LOTUS_PY` 환경에는 LOTUS와 `datasets`를 설치합니다. 공식 FDJ 체크아웃은 위 링크의 커밋에 고정합니다.
 
-Azure OpenAI에서 `o3`, `gpt-4.1`, `text-embedding-3-large` 배포에 접근할 수 있어야 합니다. 인증에는 `AZURE_API_KEY`, `AZURE_API_BASE`, `AZURE_API_VERSION`을 사용합니다. 채팅 모델의 배포 이름이 다를 때는 `--reasoning-model azure/<배포명>`과 `--extraction-model azure/<배포명>`으로 지정합니다. 임베딩 배포명은 저자 코드가 `text-embedding-3-large`로 지정합니다. `--max-budget`은 공식 구현의 응답 후 비용 추정 기준입니다. 이미 전송된 배치나 가격 추정이 지원되지 않는 배포의 청구를 막지는 못합니다.
+특징 설계, 학습용 쌍 라벨링, 특징 추출은 `llama-server`의 OpenAI 호환 `/v1`에 연결합니다. 기본으로 세 작업 모두 `LLM_MODEL`에 지정한 Llama 모델을 사용합니다. 서버에서 인증을 요구하면 `HOSTED_VLLM_API_KEY`를 설정합니다. 특징 유사도는 공식 FDJ의 로컬 임베딩 경로에서 `intfloat/e5-base-v2`를 CPU로 실행해 계산합니다. 이 설정은 공식 FDJ 알고리즘을 Llama·E5로 평가하는 실험입니다. [FDJ 논문의 모델 설정](https://www.vldb.org/pvldb/vol19/p3048-zeighami.pdf#page=10)
+
+FDJ 학습에는 JSON 응답과 `Yes/No` 토큰 로그 확률이 필요합니다. `--check-models`로 후보 생성 전에 두 기능을 확인할 수 있습니다. 특징 설계는 여러 논문을 한 프롬프트에 넣으므로, 서버가 슬롯당 허용하는 문맥 길이도 입력에 맞아야 합니다.
 
 ```bash
 FDJ_ROOT="$HOME/.local/share/lotus-fdj"
@@ -25,17 +27,23 @@ R="$FDJ_ROOT/biodex-study"
 "$LOTUS_PY" benchmarks/biodex/fdj_semijoin.py export-upstream \
   --output-dir "$R/inputs"
 
-: "${FDJ_MAX_BUDGET_USD:?이번 Azure 실험에 사용할 비용 한도를 설정하세요}"
+: "${LLM_MODEL:?팀 70B 서버의 모델 ID를 hosted_vllm/ID 형식으로 설정하세요}"
+: "${LLM_API_BASE:?팀 70B 서버의 /v1 주소를 설정하세요}"
+export LLM_MODEL LLM_API_BASE
 "$FDJ_PY" benchmarks/biodex/fdj_upstream.py \
   --upstream-dir "$FDJ_ROOT/upstream" --training "$R/inputs" \
-  --max-budget "$FDJ_MAX_BUDGET_USD" --output-dir "$R/official-fdj"
+  --output-dir "$R/official-fdj" --check-models
+
+"$FDJ_PY" benchmarks/biodex/fdj_upstream.py \
+  --upstream-dir "$FDJ_ROOT/upstream" --training "$R/inputs" \
+  --output-dir "$R/official-fdj"
 
 "$LOTUS_PY" benchmarks/biodex/fdj_semijoin.py import-upstream \
   --training "$R/inputs" --upstream-run "$R/official-fdj" \
   --output "$R/candidates.json"
 ```
 
-특징 발견과 보정에 사용하는 표본은 BioDEX train에서 뽑고, 후보 생성은 test 첫 250편에 적용합니다. 공식 기본 설정은 학습용 양성 쌍 250개와 음성 쌍 1,500개를 사용하므로 Azure 비용 한도에 먼저 도달할 수 있습니다. 비교 보고서에는 FDJ 학습·후보 생성 시간, 사용량, 조건식, 임계값을 함께 보존합니다. 논문의 평가 비용은 정답으로 판정 호출을 시뮬레이션한 수치이고, 이 경로의 최종 판정 모델은 프로젝트의 70B입니다.
+특징 발견과 보정에 사용하는 표본은 BioDEX train에서 뽑고, 후보 생성은 test 첫 250편에 적용합니다. 공식 기본 설정은 양성 쌍 250개와 음성 쌍 1,500개를 사용합니다. 양성이 드문 데이터에서 Llama로 양성 표본을 찾는 데 많은 판정이 필요할 수 있습니다. 실험 시간에 제한이 있으면 `--max-training-pairs`로 학습용 판정 요청 수의 상한을 지정할 수 있습니다. 비교 보고서에는 FDJ 학습·후보 생성 시간, 사용량, 조건식, 임계값을 보존합니다.
 
 ```bash
 export REACTION_SET=liver PROMPT=paper
