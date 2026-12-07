@@ -18,7 +18,23 @@
 
 전용 노드에서 V100-SXM2 16GB 4장을 할당합니다. 런처는 매번 서버 기동 직후 같은 4장에 서버 PID가 GPU 메모리를 잡았는지 검사합니다. CPU로 기동됐거나 점검 시점에 같은 GPU를 다른 프로세스가 쓰면 중단합니다. 설치 목록·GPU·CPU·RAM·실행 바이너리 해시도 보관합니다.
 
-계산 전에 기존 BioDEX 데이터와 두 임베딩 모델 파일을 같은 사용자·캐시 경로에 준비합니다. E5는 `f52bf8ec8c7124536f0efb74aca902b2995e5bcd`, BioLORD는 `167aab527b238a50ca65224e6319215d2ff4fc9f`입니다. 런처는 다운로드를 막고 실제 데이터 지문을 확인합니다. 각 점수 생성 후에도 입력·초록 조각·모델 revision·tokenizer가 간 패널 실측과 같은지 검사합니다. 캐시에 파일이 없다면 [기존 준비 명령](NEGATIVE_PRUNING_RUNBOOK.ko.md#시간-측정-전-데이터와-모델-파일-준비)으로 미리 준비하세요. 다른 실험의 결과 파일을 준비할 필요는 없습니다.
+PR #5의 head 커밋을 깨끗한 별도 체크아웃에 둡니다. BioDEX와 두 임베딩 모델은 실측과 같은 사용자·캐시 경로에 준비합니다. E5는 `f52bf8ec8c7124536f0efb74aca902b2995e5bcd`, BioLORD는 `167aab527b238a50ca65224e6319215d2ff4fc9f`입니다. 런처는 다운로드를 막고 실제 데이터 지문을 확인합니다. 각 점수 생성 후에도 입력·초록 조각·모델 revision·tokenizer가 간 패널 실측과 같은지 검사합니다.
+
+캐시가 비어 있고 네트워크에 접근할 수 있다면, 가상환경에서 저장소를 설치한 뒤 아래 명령으로 미리 준비합니다. 이 단계는 실측 시간 밖입니다. 두 벤치마크는 같은 로컬 포트와 GPU를 사용하므로 전용 노드에서 순차 실행합니다. 실측 도중 동일 가상환경의 editable 설치를 다른 체크아웃으로 바꾸면 안 됩니다.
+
+```bash
+env -u HF_HUB_OFFLINE -u HF_DATASETS_OFFLINE -u TRANSFORMERS_OFFLINE CUDA_VISIBLE_DEVICES='' python - <<'PY'
+from datasets import load_dataset
+from lotus.models import SentenceTransformersRM
+
+for split in ("test", "validation"):
+    print(split, len(load_dataset("BioDEX/BioDEX-Reactions", split=split)))
+for model in ("intfloat/e5-base-v2", "FremyCompany/BioLORD-2023"):
+    rm = SentenceTransformersRM(model=model, device="cpu", normalize_embeddings=True)
+    print(model, rm.transformer.max_seq_length)
+    del rm
+PY
+```
 
 ## 한 번에 실행
 
@@ -43,7 +59,7 @@ bash benchmarks/biodex/run_haematologic_suite.sh \
 
 각 실행은 별도 프로세스·체크포인트·점수 파일을 사용합니다. 70B 서버의 이전 요청 KV 캐시도 새 프로세스에 넘어가지 않습니다. 미리 준비한 모델·데이터 파일과 OS 파일 캐시는 같은 장비에서 공유되므로 디스크 캐시나 온도 변동까지 통제하는 측정은 아닙니다. 간 패널은 3→4→5→1→2를 단일 서버 프로세스로 실행했습니다. **새 혈액 패널 안의 실측 시간을 직접 비교하고, 간 패널과의 절대 시간 차이는 참고값으로 표시합니다.**
 
-모두 끝나면 `comparison.json`에서 다섯 live 결과의 `lm_calls`, `vs_labels`, `vs_join_full`, `total_wall_s`를 읽습니다. 두 replay는 4번의 저장 판정에 5번의 임계값을 적용한 보조 결과이므로 `total_wall_s`는 비워 둡니다. `completed_experiments.log`에 다섯 실험이 있는지 확인하고 결과 폴더 전체를 백업합니다.
+모두 끝나면 `comparison.json`에서 다섯 live 결과의 `lm_calls`, `vs_labels`, `vs_join_full`, `total_wall_s`를 읽습니다. 두 replay는 4번의 저장 판정에 5번의 임계값을 적용한 보조 결과이므로 `total_wall_s`는 비워 둡니다. `completed_experiments.log`의 완료 순서와 `missing_experiments=[]`를 확인합니다. 5번에서 생략된 정답 양성은 `experiment5_conservative/summary.json`의 `n_positive_pruned`에서 확인합니다. 실행 로그에서 요청 오류·입력 잘림을, 점수 로그에서 `null_scores`를 확인합니다.
 
 ## GPU 임베딩 시간 별도 측정
 
@@ -52,11 +68,11 @@ bash benchmarks/biodex/run_haematologic_suite.sh \
 같은 체크아웃, Python 환경, BioDEX 입력, 혈액 라벨, 모델 캐시를 사용합니다. GPU에서 test 점수도 4번용과 5번용을 따로 계산합니다. 아래 명령은 점수만 생성하며, 70B를 다시 띄우거나 LLM 판정을 호출하지 않습니다.
 
 ```bash
-cd benchmarks/biodex  # 저장소 루트에서 시작
 export GPU_UUID='GPU-...'                         # 작업에 할당된 빈 GPU UUID
 export GPU_RESULTS='/absolute/path/to/new_gpu_score_run'
 (
   set -euo pipefail
+  cd benchmarks/biodex  # 저장소 루트에서 시작, 종료 후 원래 위치 유지
   export REACTION_SET=haematologic PROMPT=paper HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1
   mkdir -- "$GPU_RESULTS"
   nvidia-smi --id="$GPU_UUID" \
@@ -102,6 +118,25 @@ export GPU_RESULTS='/absolute/path/to/new_gpu_score_run'
 3. 순서와 보수적 생략 결정이 같으면 참고용으로 **CPU 실측 전체 시간 − 해당 CPU 점수 생성 시간 + 대응하는 GPU 점수 생성 시간**을 계산할 수 있습니다. 5번은 validation과 test 점수 시간 둘 다 대입합니다. GPU 시간은 70B가 없는 상태에서 측정했으며, CPU와 GPU의 점수 생성 시점도 다릅니다. 순서나 생략 결정이 달라졌다면 점수 생성 시간과 달라진 건수만 보고합니다. 장치 자체의 속도 차이가 주 결론이라면 70B를 내린 동일 환경에서 CPU 점수 생성도 다시 짝지어 잽니다.
 
 GPU UUID·장치 로그·네 점수 JSON·타이머·보정 파일·비교 결과를 본 실험 폴더와 함께 백업합니다.
+
+## 결과 백업
+
+예약 종료 전에 완료 또는 중단된 결과와 로그를 기존 지속 저장소로 복사합니다. 노드 예약이 끝나도 읽을 수 있는 위치를 사용합니다. 본 실험 폴더와 GPU 보조 측정 폴더가 분리되어 있다면 각각 아래 명령으로 보관합니다. 가중치 파일이나 인증 정보는 아카이브에 추가하지 않습니다.
+
+```bash
+(
+  set -euo pipefail
+  RUN_DIR='/absolute/path/to/one/result_folder'
+  BACKUP_DIR='/absolute/path/to/persistent_backup'
+  archive="$(basename "$RUN_DIR").tar.gz"
+  cd "$BACKUP_DIR"
+  test ! -e "$archive" && test ! -L "$archive" &&
+    test ! -e "$archive.sha256" && test ! -L "$archive.sha256" || exit 1
+  tar -czf "$archive" -C "$(dirname "$RUN_DIR")" -- "$(basename "$RUN_DIR")"
+  sha256sum -- "$archive" > "$archive.sha256"
+  sha256sum -c -- "$archive.sha256"
+)
+```
 
 ## 초록 포함 여부 재현
 
