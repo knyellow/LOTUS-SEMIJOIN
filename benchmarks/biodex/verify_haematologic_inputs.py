@@ -7,10 +7,10 @@ from pathlib import Path
 
 if __package__:
     from .semijoin_baseline import HAEMATOLOGIC_REACTIONS, TRUNCATION_LIMIT, load_articles
-    from .semijoin_pruning import MODELS, article_digest, tokenizer_digest
+    from .semijoin_pruning import MODELS, article_digest, digest, tokenizer_digest
 else:
     from semijoin_baseline import HAEMATOLOGIC_REACTIONS, TRUNCATION_LIMIT, load_articles
-    from semijoin_pruning import MODELS, article_digest, tokenizer_digest
+    from semijoin_pruning import MODELS, article_digest, digest, tokenizer_digest
 
 # (article count, panel positives, input SHA-256, abstract chunks SHA-256)
 SPLITS = {
@@ -24,6 +24,10 @@ SPLITS = {
         "18055c2fb311a5a5fd06343dfc4a3865cfea245862448bc3470e964406d3be95",
         "044a4605a6e7f18611fa47b2805488ae22bce7743175924c663cc2ba7b33eeea",
     ),
+}
+GOLD_MATCHES_SHA256 = {
+    "test": "56e797510c183d6922f2c6ed7c253418de66bddfe45c9d100bd9f8c7af4e336e",
+    "validation": "b16972d3f25ceda736c0abe737aef280b21003fe0f4ff38e68309c9d8453d3c8",
 }
 MODEL_REVISIONS = {
     "e5": "f52bf8ec8c7124536f0efb74aca902b2995e5bcd",
@@ -55,6 +59,7 @@ def verify_scores(scores: dict, model: str, split: str) -> None:
         or scores["embedding_device"] != "cpu"
         or len(rows) != count
         or sum(bool(row["gold_matches"]) for row in rows) != positives
+        or digest([row["gold_matches"] for row in rows]) != GOLD_MATCHES_SHA256[split]
         or scores["input_sha256"] != input_hash
         or scores["chunks_sha256"] != chunks_hash
         or scorer["revision"] != MODEL_REVISIONS[model]

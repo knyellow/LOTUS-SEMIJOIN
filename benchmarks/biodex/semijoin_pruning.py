@@ -841,10 +841,11 @@ def report(args, *, benchmark=None, scoring=BIODEX_SCORING) -> None:
         raise ValueError("Supply at least one baseline summary or completed --run.")
     distinct_output(args.output, inputs)
     experiments = {1, 2, *scoring.experiment_models}
+    live_experiments = {row["experiment"] for row in results if row["mode"] == "live"}
     save_json(args.output, {
         "reference_scores_sha256": digest(reference),
         "results": results,
-        "missing_experiments": sorted(experiments - {row["experiment"] for row in results}),
+        "missing_experiments": sorted(experiments - live_experiments),
         **({"not_applicable_experiments": sorted(set(range(1, 6)) - experiments)} if benchmark is not None else {}),
         "baseline_comparison": comparison,
         "notes": [
