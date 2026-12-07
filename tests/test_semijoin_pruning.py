@@ -874,6 +874,26 @@ class TestSemijoinPruning(unittest.TestCase):
 
 
 class TestHaematologicInputs(unittest.TestCase):
+    def test_cache_preparation_pins_model_without_replacing_other_revision(self):
+        spec = importlib.util.spec_from_file_location("prepare_pinned_cache", BENCHMARK / "prepare_pinned_cache.py")
+        preparation = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(preparation)
+        revision = "a" * 40
+        backend = Mock(return_value=[SimpleNamespace(auto_model=SimpleNamespace(
+            config=SimpleNamespace(_commit_hash=revision)))])
+        with tempfile.TemporaryDirectory() as directory, patch.dict(
+            sys.modules, {"sentence_transformers": SimpleNamespace(SentenceTransformer=backend)}
+        ):
+            hub = Path(directory) / "hub"
+            preparation.prepare_model("org/model", revision, hub)
+            backend.assert_called_once_with("org/model", device="cpu", revision=revision, cache_folder=str(hub))
+            ref = hub / "models--org--model" / "refs" / "main"
+            self.assertEqual(ref.read_bytes(), revision.encode("ascii"))
+            with self.assertRaisesRegex(ValueError, "another revision"):
+                preparation.prepare_model("org/model", "b" * 40, hub)
+            self.assertEqual(ref.read_bytes(), revision.encode("ascii"))
+            self.assertEqual(backend.call_count, 1)
+
     def test_suite_rejects_different_panel_data_and_model_before_llm_run(self):
         baseline = load_baseline()
         spec = importlib.util.spec_from_file_location("verify_haematologic_inputs", BENCHMARK / "verify_haematologic_inputs.py")

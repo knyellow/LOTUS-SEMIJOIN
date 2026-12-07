@@ -20,20 +20,15 @@
 
 PR #5의 head 커밋을 깨끗한 별도 체크아웃에 둡니다. BioDEX와 두 임베딩 모델은 실측과 같은 사용자·캐시 경로에 준비합니다. E5는 `f52bf8ec8c7124536f0efb74aca902b2995e5bcd`, BioLORD는 `167aab527b238a50ca65224e6319215d2ff4fc9f`입니다. 런처는 다운로드를 막고 실제 데이터 지문을 확인합니다. 각 점수 생성 후에도 입력·초록 조각·모델 revision·tokenizer가 간 패널 실측과 같은지 검사합니다.
 
-캐시가 비어 있고 네트워크에 접근할 수 있다면, 가상환경에서 저장소를 설치한 뒤 아래 명령으로 미리 준비합니다. 이 단계는 실측 시간 밖입니다. 두 벤치마크는 같은 로컬 포트와 GPU를 사용하므로 전용 노드에서 순차 실행합니다. 실측 도중 동일 가상환경의 editable 설치를 다른 체크아웃으로 바꾸면 안 됩니다.
+검증을 통과한 기존 캐시를 사용할 수 있습니다. 새로 준비할 때는 가상환경에서 저장소를 설치한 뒤 새 전용 캐시를 지정하고 아래 명령을 실행합니다. 원자료와 모델을 고정 revision에서 준비합니다. 실험과 GPU 보조 측정에도 같은 캐시 변수를 유지합니다. 캐시 준비는 실측 시간 밖입니다. 두 벤치마크는 같은 로컬 포트와 GPU를 사용하므로 전용 노드에서 순차 실행합니다. 실측 도중 동일 가상환경의 editable 설치를 다른 체크아웃으로 바꾸면 안 됩니다.
 
 ```bash
-env -u HF_HUB_OFFLINE -u HF_DATASETS_OFFLINE -u TRANSFORMERS_OFFLINE CUDA_VISIBLE_DEVICES='' python - <<'PY'
-from datasets import load_dataset
-from lotus.models import SentenceTransformersRM
-
-for split in ("test", "validation"):
-    print(split, len(load_dataset("BioDEX/BioDEX-Reactions", split=split)))
-for model in ("intfloat/e5-base-v2", "FremyCompany/BioLORD-2023"):
-    rm = SentenceTransformersRM(model=model, device="cpu", normalize_embeddings=True)
-    print(model, rm.transformer.max_seq_length)
-    del rm
-PY
+export HF_HOME='/absolute/path/to/new_blood_hf_cache'
+export HF_HUB_CACHE="$HF_HOME/hub" HF_DATASETS_CACHE="$HF_HOME/datasets"
+export SENTENCE_TRANSFORMERS_HOME="$HF_HOME/hub"
+unset TRANSFORMERS_CACHE
+env -u HF_HUB_OFFLINE -u HF_DATASETS_OFFLINE -u TRANSFORMERS_OFFLINE CUDA_VISIBLE_DEVICES='' \
+  python benchmarks/biodex/prepare_pinned_cache.py --profile blood
 ```
 
 ## 한 번에 실행
