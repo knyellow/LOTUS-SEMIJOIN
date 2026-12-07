@@ -26,7 +26,7 @@ PR #5의 head 커밋을 깨끗한 별도 체크아웃에 둡니다. BioDEX와 �
 export HF_HOME='/absolute/path/to/new_blood_hf_cache'
 export HF_HUB_CACHE="$HF_HOME/hub" HF_DATASETS_CACHE="$HF_HOME/datasets"
 export SENTENCE_TRANSFORMERS_HOME="$HF_HOME/hub"
-unset TRANSFORMERS_CACHE
+unset TRANSFORMERS_CACHE PYTORCH_TRANSFORMERS_CACHE PYTORCH_PRETRAINED_BERT_CACHE
 env -u HF_HUB_OFFLINE -u HF_DATASETS_OFFLINE -u TRANSFORMERS_OFFLINE CUDA_VISIBLE_DEVICES='' \
   python benchmarks/biodex/prepare_pinned_cache.py --profile blood
 ```

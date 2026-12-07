@@ -898,7 +898,9 @@ class TestHaematologicInputs(unittest.TestCase):
         baseline = load_baseline()
         spec = importlib.util.spec_from_file_location("verify_haematologic_inputs", BENCHMARK / "verify_haematologic_inputs.py")
         verification = importlib.util.module_from_spec(spec)
-        with patch.dict(sys.modules, {"semijoin_baseline": baseline, "semijoin_pruning": pruning}):
+        with patch.object(sys, "path", [str(BENCHMARK), *sys.path]), patch.dict(
+            sys.modules, {"semijoin_baseline": baseline, "semijoin_pruning": pruning}
+        ):
             spec.loader.exec_module(verification)
 
         for split, (count, positives, input_hash, chunks_hash) in verification.SPLITS.items():
