@@ -40,7 +40,7 @@ python -m pip install --no-deps -e .
 # E5 캐시가 없을 때만, 네트워크에 접근 가능한 준비 단계에서 실행합니다.
 export HF_HOME='/absolute/path/to/new_stack_hf_cache'
 export HF_HUB_CACHE="$HF_HOME/hub" SENTENCE_TRANSFORMERS_HOME="$HF_HOME/hub"
-unset TRANSFORMERS_CACHE
+unset TRANSFORMERS_CACHE PYTORCH_TRANSFORMERS_CACHE PYTORCH_PRETRAINED_BERT_CACHE
 env -u HF_HUB_OFFLINE -u TRANSFORMERS_OFFLINE CUDA_VISIBLE_DEVICES='' \
   python benchmarks/biodex/prepare_pinned_cache.py --profile stack
 ```

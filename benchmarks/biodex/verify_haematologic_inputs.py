@@ -6,9 +6,11 @@ from importlib.metadata import version
 from pathlib import Path
 
 if __package__:
+    from .prepare_pinned_cache import MODEL_REVISIONS
     from .semijoin_baseline import HAEMATOLOGIC_REACTIONS, TRUNCATION_LIMIT, load_articles
     from .semijoin_pruning import MODELS, article_digest, digest, tokenizer_digest
 else:
+    from prepare_pinned_cache import MODEL_REVISIONS
     from semijoin_baseline import HAEMATOLOGIC_REACTIONS, TRUNCATION_LIMIT, load_articles
     from semijoin_pruning import MODELS, article_digest, digest, tokenizer_digest
 
@@ -28,10 +30,6 @@ SPLITS = {
 GOLD_MATCHES_SHA256 = {
     "test": "56e797510c183d6922f2c6ed7c253418de66bddfe45c9d100bd9f8c7af4e336e",
     "validation": "b16972d3f25ceda736c0abe737aef280b21003fe0f4ff38e68309c9d8453d3c8",
-}
-MODEL_REVISIONS = {
-    "e5": "f52bf8ec8c7124536f0efb74aca902b2995e5bcd",
-    "biolord": "167aab527b238a50ca65224e6319215d2ff4fc9f",
 }
 TOKENIZER_HASHES = {
     "e5": "bf2934a945959f568c972034f8b148a77f5b2e471a4596dea0a7dc503ee09436",
