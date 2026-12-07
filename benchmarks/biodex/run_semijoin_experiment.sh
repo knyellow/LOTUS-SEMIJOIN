@@ -15,7 +15,7 @@ test "$(cd "$R" && pwd -P)" = "$study_dir"
 cd "$BENCHMARK_DIR"
 test "$(git rev-parse HEAD)" = "$(cat "$R/code_commit.txt")"
 test "$N_ARTICLES" = 250
-test "$REACTION_SET" = liver
+case "$REACTION_SET" in liver|haematologic) ;; *) exit 2 ;; esac
 test "$PROMPT" = paper
 workflow="$R/${name}_workflow"
 
@@ -44,6 +44,11 @@ if [ "${3:-}" != --timed ]; then
     if [ -n "$timed_pid" ]; then
       # Background jobs may inherit ignored INT. TERM stops the whole timed session.
       kill -TERM -- "-$timed_pid" 2>/dev/null || kill -TERM "$timed_pid" 2>/dev/null || true
+      local deadline=$((SECONDS + 15))
+      while kill -0 -- "-$timed_pid" 2>/dev/null && [ "$SECONDS" -lt "$deadline" ]; do sleep 1; done
+      if kill -0 -- "-$timed_pid" 2>/dev/null; then
+        kill -KILL -- "-$timed_pid" 2>/dev/null || true
+      fi
       wait "$timed_pid" 2>/dev/null || true
     fi
     exit "$1"
@@ -102,10 +107,14 @@ scores = load_scores(Path(sys.argv[1]))
 assert scores['scorer']['model'] == MODELS[sys.argv[2]]
 assert scores['split'] == sys.argv[3]
 assert scores['embedding_device'] == os.environ['EMBED_DEVICE']
-assert scores['reactions'] == LIVER_REACTIONS
-if sys.argv[3] == 'test':
-    assert len(scores['articles']) == int(os.environ['N_ARTICLES'])
-    assert [r['_qid'] for r in scores['articles'] if r['gold_matches']] == [29, 119, 134, 143, 148, 153, 158, 167, 198, 223]
+if os.environ['REACTION_SET'] == 'haematologic':
+    from verify_haematologic_inputs import verify_scores
+    verify_scores(scores, sys.argv[2], sys.argv[3])
+else:
+    assert scores['reactions'] == LIVER_REACTIONS
+    if sys.argv[3] == 'test':
+        assert len(scores['articles']) == int(os.environ['N_ARTICLES'])
+        assert [r['_qid'] for r in scores['articles'] if r['gold_matches']] == [29, 119, 134, 143, 148, 153, 158, 167, 198, 223]
 print('Score input/panel/device checks passed:', sys.argv[1])
 PY
 }

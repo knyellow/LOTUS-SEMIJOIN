@@ -138,6 +138,13 @@ class TestSemijoinPruning(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, contextlib.redirect_stdout(io.StringIO()):
             root = Path(directory)
             baseline, args = self.report_fixture(root)
+            source = args.baseline_summary.pop()
+            combined = pruning.read_json(source)
+            for experiment, method in enumerate(("join_full", "early_stop"), 1):
+                path = root / f"experiment{experiment}" / "summary.json"
+                pruning.save_json(path, {**combined, "runs": {method: combined["runs"][method]}})
+                shutil.copy(source.parent / f"{method}_semi.csv", path.parent)
+                args.baseline_summary.append(path)
             args.replay = [root / "replay.json"]
             with patch.dict(sys.modules, {"semijoin_baseline": baseline}):
                 pruning.replay(SimpleNamespace(scores=args.scores, source_dir=root / "run4", threshold=0.7,
@@ -850,6 +857,39 @@ class TestSemijoinPruning(unittest.TestCase):
             replay_args.output = root / "run" / "articles.json"
             with self.assertRaisesRegex(ValueError, "Output must differ"):
                 pruning.replay(replay_args)
+
+
+class TestHaematologicInputs(unittest.TestCase):
+    def test_suite_rejects_different_panel_data_and_model_before_llm_run(self):
+        baseline = load_baseline()
+        spec = importlib.util.spec_from_file_location("verify_haematologic_inputs", BENCHMARK / "verify_haematologic_inputs.py")
+        verification = importlib.util.module_from_spec(spec)
+        with patch.dict(sys.modules, {"semijoin_baseline": baseline, "semijoin_pruning": pruning}):
+            spec.loader.exec_module(verification)
+
+        for split, (count, positives, input_hash, chunks_hash) in verification.SPLITS.items():
+            scorer = {
+                "revision": verification.MODEL_REVISIONS["biolord"],
+                "chunking": {"tokenizers": {
+                    name: {"sha256": sha} for name, sha in verification.TOKENIZER_HASHES.items()
+                }},
+            }
+            scores = {
+                "scorer": scorer, "embedding_device": "cpu", "input_sha256": input_hash, "chunks_sha256": chunks_hash,
+                "articles": [{"gold_matches": [0] if i < positives else []} for i in range(count)],
+                "reactions": baseline.HAEMATOLOGIC_REACTIONS,
+            }
+            verification.verify_scores(scores, "biolord", split)
+            for changed in (
+                {"reactions": baseline.LIVER_REACTIONS},
+                {"embedding_device": "cuda:0"},
+                {"input_sha256": "wrong"},
+                {"chunks_sha256": "wrong"},
+                {"scorer": {**scorer, "revision": "wrong"}},
+                {"articles": [{"gold_matches": []}] * count},
+            ):
+                with self.subTest(split=split, fields=list(changed)), self.assertRaises(ValueError):
+                    verification.verify_scores({**scores, **changed}, "biolord", split)
 
 
 class TestSemijoinExperimentRunner(unittest.TestCase):
