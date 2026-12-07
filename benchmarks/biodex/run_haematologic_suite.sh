@@ -48,36 +48,9 @@ if ! git -C "$BENCHMARK_DIR/../.." diff --quiet HEAD --; then
 fi
 python -m pip freeze > "$R/python_packages.txt"
 python --version > "$R/python_version.txt"
-nvidia-smi -q > "$R/nvidia-smi.txt"
-nvidia-smi --query-gpu=uuid,name --format=csv,noheader > "$R/gpu_inventory.csv"
-lscpu > "$R/cpu.txt"
-free -h > "$R/memory.txt"
-version="$("$llama_server" --version 2>&1)"
-printf '%s\n' "$version" > "$R/llama_version.txt"
-if [[ "$version" != *a105b192* || "$version" != *13004* ]]; then
-  echo 'Expected llama.cpp b13004 (a105b192).' >&2
-  exit 1
-fi
-sha256sum -- "$gguf" "$llama_server" > "$R/server-files.sha256"
-if ! grep -q '^f775c87029be95fb41df9e2882e6e938b73121c30ffc235ac6b6b880add49aa5 ' "$R/server-files.sha256"; then
-  echo 'The GGUF SHA-256 differs from the liver experiment.' >&2
-  exit 1
-fi
-server=("$llama_server" -m "$gguf" --alias llama3.1-70b --host 127.0.0.1 --port 8080
-        -ngl 99 -c 65536 --parallel 8 -fa on -ctk q8_0 -ctv q8_0
-        --no-jinja --chat-template llama3 --log-timestamps --log-prefix)
-printf '%q ' "${server[@]}" > "$R/server_command.txt"
-printf '\n' >> "$R/server_command.txt"
-export LLM_SERVER_ID
-LLM_SERVER_ID="$(cat "$R/server-files.sha256" "$R/server_command.txt" | sha256sum | cut -d' ' -f1)"
+source "$BENCHMARK_DIR/../semijoin_server.sh"
+prepare_server "$llama_server" "$gguf"
 env CUDA_VISIBLE_DEVICES='' python verify_haematologic_inputs.py > "$R/inputs.jsonl" 2> "$R/preparation.log"
-
-preflight() {
-  local name="$1"
-  curl -fsS --max-time 5 "$LLM_API_BASE/models" > "$R/${name}_models.json"
-  python -c 'import json,sys; data=json.load(sys.stdin); expected=sys.argv[1]; sys.exit(0 if any(model["id"] == expected for model in data["data"]) else "Unexpected LLM alias")' \
-    "${LLM_MODEL##*/}" < "$R/${name}_models.json"
-}
 
 check_embedding_context() {
   test "$EMBED_DEVICE" = cpu && test -z "$EMBED_GPU_UUID" && test "$(hostname)" = "$EMBED_HOST"
@@ -93,94 +66,6 @@ check_embedding_context() {
 } > "$R/settings.sh"
 python -c 'import json,os; keys=("EMBED_DEVICE","EMBED_GPU_UUID","EMBED_HOST","EMBED_ORIGINAL_VISIBILITY"); print(json.dumps({key:os.environ[key] for key in keys}))' \
   > "$R/embedding-choice.json"
-
-server_pid=''
-job_pid=''
-launching=false
-pending_exit=''
-
-cancel() {
-  if [ "$launching" = true ]; then pending_exit=$1; return; fi
-  exit "$1"
-}
-
-stop_process() {
-  local pid="$1" target="$2" deadline=$((SECONDS + 30))
-  kill -TERM -- "$target" 2>/dev/null || kill -TERM "$pid" 2>/dev/null || true
-  while kill -0 "$pid" 2>/dev/null && [ "$SECONDS" -lt "$deadline" ]; do sleep 1; done
-  if kill -0 "$pid" 2>/dev/null; then
-    kill -KILL -- "$target" 2>/dev/null || kill -KILL "$pid" 2>/dev/null || true
-  fi
-  wait "$pid" 2>/dev/null || true
-}
-
-stop_server() {
-  if [ -z "$server_pid" ]; then return; fi
-  stop_process "$server_pid" "$server_pid"
-  server_pid=''
-}
-cleanup() {
-  trap '' HUP INT TERM
-  if [ -n "$job_pid" ]; then stop_process "$job_pid" "-$job_pid"; fi
-  stop_server
-}
-trap cleanup EXIT
-trap 'cancel 129' HUP
-trap 'cancel 130' INT
-trap 'cancel 143' TERM
-
-verify_server_gpus() {
-  local name="$1" uuid
-  local processes="$R/${name}_gpu_processes.csv" devices="$R/${name}_gpu_uuids.txt"
-  nvidia-smi --query-compute-apps=pid,gpu_uuid,used_gpu_memory --format=csv,noheader,nounits > "$processes"
-  awk -F ', *' -v pid="$server_pid" '$1 == pid && $3 + 0 > 0 {print $2}' "$processes" | sort -u > "$devices"
-  if [ "$(wc -l < "$devices")" -ne 4 ]; then
-    echo 'Expected this llama-server PID to use four GPUs. Check CUDA and the job allocation.' >&2
-    return 1
-  fi
-  while IFS= read -r uuid; do
-    if ! grep -Fxq "$uuid, Tesla V100-SXM2-16GB" "$R/gpu_inventory.csv" ||
-       awk -F ', *' -v gpu="$uuid" -v pid="$server_pid" '$2 == gpu && $1 != pid {found=1} END {exit !found}' "$processes"; then
-      echo "Expected an exclusively used Tesla V100-SXM2-16GB: $uuid" >&2
-      return 1
-    fi
-  done < "$devices"
-  if [ "$name" != experiment1 ] && ! cmp -s "$R/experiment1_gpu_uuids.txt" "$devices"; then
-    echo 'GPU allocation changed between experiments.' >&2
-    return 1
-  fi
-}
-
-start_server() {
-  local name="$1" listeners deadline
-  listeners="$(ss -H -ltnp 'sport = :8080')"
-  if [ -n "$listeners" ]; then
-    echo 'Port 8080 is already occupied; use a dedicated job with a free port.' >&2
-    return 1
-  fi
-  launching=true
-  (
-    # Keep scheduler GPU visibility and use only the recorded llama.cpp options.
-    for variable in ${!LLAMA_ARG_*}; do unset "$variable"; done
-    exec "${server[@]}"
-  ) > "$R/${name}_server.log" 2>&1 &
-  server_pid=$!
-  launching=false
-  if [ -n "$pending_exit" ]; then cancel "$pending_exit"; fi
-  printf '%s\n' "$server_pid" > "$R/${name}_server.pid"
-  deadline=$((SECONDS + 600))
-  while kill -0 "$server_pid" 2>/dev/null && [ "$SECONDS" -lt "$deadline" ]; do
-    listeners="$(ss -H -ltnp 'sport = :8080')"
-    if [[ "$listeners" == *"pid=$server_pid,"* ]] && curl -fsS --max-time 5 \
-      http://127.0.0.1:8080/health > "$R/${name}_health.json" 2>/dev/null; then
-      verify_server_gpus "$name"
-      return $?
-    fi
-    sleep 2
-  done
-  printf 'Server did not become ready. See %s\n' "$R/${name}_server.log" >&2
-  return 1
-}
 
 baseline_subdir=llama3.1-70b/haematologic/n=250
 for experiment in 1 2 3 4 5; do
@@ -198,13 +83,7 @@ for experiment in 1 2 3 4 5; do
     command=(bash run_semijoin_experiment.sh "$experiment" "$R")
     run_log="$R/${name}_launcher.log"
   fi
-  launching=true
-  setsid "${command[@]}" > "$run_log" 2>&1 &
-  job_pid=$!
-  launching=false
-  if [ -n "$pending_exit" ]; then cancel "$pending_exit"; fi
-  wait "$job_pid"
-  job_pid=''
+  run_job "$run_log" "${command[@]}"
   stop_server
   if [ "$experiment" -le 2 ]; then test -s "$R/$name/$baseline_subdir/summary_$mode.json"; fi
   printf '%s completed\n' "$name" | tee -a "$R/completed_experiments.log"

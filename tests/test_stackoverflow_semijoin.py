@@ -1,0 +1,127 @@
+"""Regression coverage for the Stack Overflow input and E5-only live/replay profile."""
+
+import contextlib
+import importlib
+import io
+import json
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
+
+from test_semijoin_pruning import BENCHMARK, load_baseline
+
+
+class TestStackOverflowSemiJoin(unittest.TestCase):
+    def setUp(self):
+        self.baseline = load_baseline()
+        self.lm = SimpleNamespace(n_calls=0)
+        self.baseline.CascadeArgs = SimpleNamespace
+        self.baseline.configure = Mock(return_value=self.lm)
+        with patch.object(sys, "path", [str(BENCHMARK.parent), *sys.path]), patch.dict(
+            sys.modules, {"biodex.semijoin_baseline": self.baseline}
+        ):
+            self.adapter = importlib.import_module("stackoverflow.semijoin")
+            self.prepare = importlib.import_module("stackoverflow.prepare")
+        self.proxy = self.adapter.proxy
+        self.scoring = self.adapter.SCORING
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+
+    def test_visible_code_and_hidden_markup(self):
+        text = self.prepare.question_text(
+            " A title ",
+            '<p>Visible</p><pre><code>if x &lt; limit:\n    print(x)</code></pre><script>hidden</script>'
+            '<a href="private attribute">link</a>',
+        )
+        self.assertEqual(text, "A title\n\nVisible\n\nif x < limit:\n    print(x)\nlink")
+
+    def test_gold_is_separate_and_report_has_four_live_methods(self):
+        root, adapter, proxy = self.root, self.adapter, self.proxy
+        tags = adapter.REACTION_SETS[adapter.REACTION_SET]
+        posts = [
+            {"question_id": "10", "text": "How do I iterate over a list?", "gold_tags": ["python"]},
+            {"question_id": "20", "text": "How do I adjust a monitor mount?", "gold_tags": []},
+        ]
+        input_file = root / "input.json"
+        input_file.write_text(json.dumps({"test": posts, "validation": posts[:1]}), encoding="utf-8")
+        reference = root / "reference.json"
+        proxy.save_json(reference, {"input_sha256": adapter.sha(input_file.read_bytes())})
+        for context in (patch.object(adapter, "REFERENCE", reference), patch.dict(os.environ, STACK_INPUT=str(input_file))):
+            context.start()
+            self.addCleanup(context.stop)
+        articles = adapter.load_articles(2, include_abstract=True)
+        self.assertEqual(articles["proxy_text"].tolist(), articles["patient_description"].tolist())
+        self.assertNotIn("python", articles.loc[0, "patient_description"])
+
+        def stack_scores(split):
+            frame = adapter.load_articles(None, split, include_abstract=True)
+            return {
+                "split": split, "scorer": {"model": self.scoring.models["e5"],
+                                           "representation": self.scoring.representation, "chunking": {}},
+                "input_sha256": proxy.article_digest(frame, self.scoring.text_column),
+                "chunks_sha256": proxy.digest(frame["proxy_text"].tolist()),
+                "embedding_time_s": 0.1, "embedding_device": "cpu", "reactions": tags,
+                "articles": [
+                    {"_qid": i, "gold_matches": [0] if i == 0 else [],
+                     "scores": [0.8 if i == 0 else 0.1] + [0.0] * (len(tags) - 1)}
+                    for i in range(len(frame))
+                ],
+            }
+
+        def pair(*args, **kwargs):
+            qid, index, instruction = args[2][0], args[3][0], args[7]
+            self.assertEqual(instruction, adapter.JOIN_INSTRUCTION)
+            return SimpleNamespace(join_results=[(qid, index, None)] if qid == index == 0 else [])
+
+        def full(frame, reactions, cascade, *, instruction=None):
+            self.assertEqual(instruction, adapter.JOIN_INSTRUCTION)
+            self.lm.n_calls += len(frame) * len(reactions)
+            joined = frame.iloc[[0]].assign(reaction=tags[0])
+            return frame.iloc[[0]], joined
+
+        self.baseline.pairwise_join = Mock(side_effect=pair)
+        self.baseline.semi_join = Mock(side_effect=full)
+        for key, split in (("test3", "test"), ("test5", "test"), ("validation5", "validation")):
+            proxy.save_json(root / f"{key}.json", stack_scores(split))
+        with self.assertRaises(ValueError):
+            proxy.load_scores(root / "test3.json")  # BioDEX CLI rejects Stack Overflow scores.
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            paths = []
+            for number, mode in ((1, "full"), (2, "early")):
+                output = root / f"experiment{number}"
+                self.baseline.run_baselines(
+                    2, mode, adapter.load_articles, adapter.REACTION_SET, tags,
+                    adapter.PROMPT, str(output), instruction=adapter.JOIN_INSTRUCTION,
+                )
+                paths.append(output / self.baseline.LLM_MODEL.split("/")[-1] / "stackoverflow" / "tag" /
+                             "n=2" / f"summary_{mode}.json")
+            self.assertNotIn("vs_join_full", proxy.read_json(paths[1])["runs"]["early_stop"])
+            calibration = root / "thresholds.json"
+            proxy.calibrate_file(SimpleNamespace(scores=root / "validation5.json", output=calibration), scoring=self.scoring)
+            runs = []
+            for number in (3, 5):
+                scores, output = root / f"test{number}.json", root / f"experiment{number}"
+                proxy.run(SimpleNamespace(scores=scores, output_dir=output, experiment=number, threshold=None,
+                                          calibration=calibration if number == 5 else None, policy="conservative"),
+                          benchmark=adapter, scoring=self.scoring)
+                runs.append((scores, output))
+            replay, report = root / "replay.json", root / "comparison.json"
+            proxy.replay(SimpleNamespace(scores=runs[0][0], source_dir=runs[0][1], threshold=None,
+                                         calibration=calibration, policy="retain_95", output=replay), scoring=self.scoring)
+            proxy.report(SimpleNamespace(scores=runs[0][0], runs=runs, baseline_summary=paths,
+                                         replay=[replay], output=report), benchmark=adapter, scoring=self.scoring)
+        result = proxy.read_json(report)
+        self.assertEqual(result["not_applicable_experiments"], [4])
+        self.assertEqual(result["missing_experiments"], [])
+        self.assertEqual([row["lm_calls"] for row in result["results"]], [20, 11, 11, 1, 1])
+        self.assertTrue(all(row["vs_labels"]["f1"] == 1.0 for row in result["results"]))
+
+
+if __name__ == "__main__":
+    unittest.main()
