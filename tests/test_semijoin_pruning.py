@@ -172,6 +172,20 @@ class TestSemijoinPruning(unittest.TestCase):
             baseline.load_articles.assert_not_called()
             baseline.pairwise_join.assert_not_called()
 
+    def test_report_does_not_count_replay_as_live_experiment(self):
+        with tempfile.TemporaryDirectory() as directory, contextlib.redirect_stdout(io.StringIO()):
+            root = Path(directory)
+            baseline, args = self.report_fixture(root)
+            args.runs = args.runs[:2]
+            args.replay = [root / "replay.json"]
+            with patch.dict(sys.modules, {"semijoin_baseline": baseline}):
+                pruning.replay(SimpleNamespace(scores=args.scores, source_dir=root / "run4", threshold=0.7,
+                                               calibration=None, output=args.replay[0]))
+                pruning.report(args)
+            result = pruning.read_json(args.output)
+            self.assertEqual(result["missing_experiments"], [5])
+            self.assertEqual(result["results"][-1]["mode"], "replay")
+
     def test_report_missing_full_is_null_but_valid_empty_full_is_measured(self):
         with tempfile.TemporaryDirectory() as directory, contextlib.redirect_stdout(io.StringIO()):
             root = Path(directory)
@@ -879,17 +893,20 @@ class TestHaematologicInputs(unittest.TestCase):
                 "articles": [{"gold_matches": [0] if i < positives else []} for i in range(count)],
                 "reactions": baseline.HAEMATOLOGIC_REACTIONS,
             }
-            verification.verify_scores(scores, "biolord", split)
-            for changed in (
-                {"reactions": baseline.LIVER_REACTIONS},
-                {"embedding_device": "cuda:0"},
-                {"input_sha256": "wrong"},
-                {"chunks_sha256": "wrong"},
-                {"scorer": {**scorer, "revision": "wrong"}},
-                {"articles": [{"gold_matches": []}] * count},
-            ):
-                with self.subTest(split=split, fields=list(changed)), self.assertRaises(ValueError):
-                    verification.verify_scores({**scores, **changed}, "biolord", split)
+            gold_sha = pruning.digest([row["gold_matches"] for row in scores["articles"]])
+            with patch.dict(verification.GOLD_MATCHES_SHA256, {split: gold_sha}):
+                verification.verify_scores(scores, "biolord", split)
+                for changed in (
+                    {"reactions": baseline.LIVER_REACTIONS},
+                    {"embedding_device": "cuda:0"},
+                    {"input_sha256": "wrong"},
+                    {"chunks_sha256": "wrong"},
+                    {"scorer": {**scorer, "revision": "wrong"}},
+                    {"articles": [{"gold_matches": []}] * count},
+                    {"articles": list(reversed(scores["articles"]))},
+                ):
+                    with self.subTest(split=split, fields=list(changed)), self.assertRaises(ValueError):
+                        verification.verify_scores({**scores, **changed}, "biolord", split)
 
 
 class TestSemijoinExperimentRunner(unittest.TestCase):
