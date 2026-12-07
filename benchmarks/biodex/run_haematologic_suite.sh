@@ -107,8 +107,9 @@ cancel() {
 stop_process() {
   local pid="$1" target="$2" deadline=$((SECONDS + 30))
   kill -TERM -- "$target" 2>/dev/null || kill -TERM "$pid" 2>/dev/null || true
-  while kill -0 "$pid" 2>/dev/null && [ "$SECONDS" -lt "$deadline" ]; do sleep 1; done
-  if kill -0 "$pid" 2>/dev/null; then
+  while { kill -0 -- "$target" 2>/dev/null || kill -0 "$pid" 2>/dev/null; } &&
+      [ "$SECONDS" -lt "$deadline" ]; do sleep 1; done
+  if kill -0 -- "$target" 2>/dev/null || kill -0 "$pid" 2>/dev/null; then
     kill -KILL -- "$target" 2>/dev/null || kill -KILL "$pid" 2>/dev/null || true
   fi
   wait "$pid" 2>/dev/null || true
