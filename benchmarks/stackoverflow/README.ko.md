@@ -38,12 +38,14 @@ PR #6의 head 커밋을 깨끗한 별도 체크아웃에 둡니다. 그 위치�
 ```bash
 python -m pip install --no-deps -e .
 # E5 캐시가 없을 때만, 네트워크에 접근 가능한 준비 단계에서 실행합니다.
-env -u HF_HUB_OFFLINE -u TRANSFORMERS_OFFLINE CUDA_VISIBLE_DEVICES='' python - <<'PY'
-from lotus.models import SentenceTransformersRM
-
-SentenceTransformersRM(model="intfloat/e5-base-v2", device="cpu", normalize_embeddings=True)
-PY
+export HF_HOME='/absolute/path/to/new_stack_hf_cache'
+export HF_HUB_CACHE="$HF_HOME/hub" SENTENCE_TRANSFORMERS_HOME="$HF_HOME/hub"
+unset TRANSFORMERS_CACHE
+env -u HF_HUB_OFFLINE -u TRANSFORMERS_OFFLINE CUDA_VISIBLE_DEVICES='' \
+  python benchmarks/biodex/prepare_pinned_cache.py --profile stack
 ```
+
+고정 E5 리비전과 같은 캐시 변수를 본 실험에도 사용합니다. 이미 검증된 서버 캐시를 쓰는 경우에는 설치 명령만 실행합니다.
 
 저장소 루트에서 공개 자료를 받은 뒤, 깨끗한 커밋을 사용해 실행합니다. 이미 고정 CSV 5개가 있으면 `--download`를 생략할 수 있습니다. 감사와 실험의 출력 폴더는 각각 새로운 경로를 지정합니다.
 
