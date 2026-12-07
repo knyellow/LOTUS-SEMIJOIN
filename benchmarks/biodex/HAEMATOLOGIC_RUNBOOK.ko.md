@@ -43,6 +43,64 @@ bash benchmarks/biodex/run_haematologic_suite.sh \
 
 모두 끝나면 `comparison.json`에서 다섯 live 결과의 `lm_calls`, `vs_labels`, `vs_join_full`, `total_wall_s`를 읽습니다. 두 replay는 4번의 저장 판정에 5번의 임계값을 적용한 보조 결과이므로 `total_wall_s`는 비워 둡니다. `completed_experiments.log`에 다섯 실험이 있는지 확인하고 결과 폴더 전체를 백업합니다.
 
+## GPU 임베딩 시간 별도 측정
+
+혈액 패널 1~5번의 주 결과는 간 패널 실측과 같이 **70B는 GPU, 임베딩은 CPU**로 기록합니다. GPU 임베딩은 본 실험을 마친 뒤, 이 suite가 띄운 70B 서버가 모두 종료된 상태에서 별도 측정합니다. 같은 작업에 할당된 GPU 중 다른 프로세스가 사용하지 않는 한 장을 골라 네 점수 계산에 같은 UUID를 사용합니다. 사용할 GPU가 없으면 GPU 시간만 미측정으로 남깁니다.
+
+같은 체크아웃, Python 환경, BioDEX 입력, 혈액 라벨, 모델 캐시를 사용합니다. GPU에서 test 점수도 4번용과 5번용을 따로 계산합니다. 아래 명령은 점수만 생성하며, 70B를 다시 띄우거나 LLM 판정을 호출하지 않습니다.
+
+```bash
+cd benchmarks/biodex  # 저장소 루트에서 시작
+export GPU_UUID='GPU-...'                         # 작업에 할당된 빈 GPU UUID
+export GPU_RESULTS='/absolute/path/to/new_gpu_score_run'
+(
+  set -euo pipefail
+  export REACTION_SET=haematologic PROMPT=paper HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1
+  mkdir -- "$GPU_RESULTS"
+  nvidia-smi --id="$GPU_UUID" \
+    --query-gpu=uuid,name,driver_version,memory.total,memory.free --format=csv > "$GPU_RESULTS/gpu.csv"
+  nvidia-smi > "$GPU_RESULTS/nvidia-smi.txt"
+  gpu_processes="$(nvidia-smi --id="$GPU_UUID" --query-compute-apps=pid --format=csv,noheader,nounits)"
+  if [[ -n "$gpu_processes" ]]; then
+    printf '선택한 GPU를 사용하는 프로세스가 있습니다.\n' >&2
+    exit 1
+  fi
+  env CUDA_VISIBLE_DEVICES="$GPU_UUID" python -c \
+    'import torch; assert torch.cuda.is_available() and torch.cuda.device_count() == 1; print(torch.cuda.get_device_name(0))' \
+    > "$GPU_RESULTS/cuda_check.log" 2>&1
+
+  score_gpu() {
+    local model="$1" split="$2" name="$3"
+    shift 3
+    /usr/bin/time -f '%e' -o "$GPU_RESULTS/${name}_wall_s.txt" \
+      env CUDA_VISIBLE_DEVICES="$GPU_UUID" python semijoin_pruning.py score \
+      --model "$model" --split "$split" --device cuda:0 "$@" \
+      --output "$GPU_RESULTS/$name.json" > "$GPU_RESULTS/$name.log" 2>&1
+  }
+  score_gpu e5 test test_e5 --n-articles 250
+  score_gpu biolord test test_biolord --n-articles 250
+  score_gpu biolord validation validation_biolord
+  python semijoin_pruning.py calibrate "$GPU_RESULTS/validation_biolord.json" \
+    --output "$GPU_RESULTS/thresholds.json" > "$GPU_RESULTS/calibration.log" 2>&1
+  score_gpu biolord test test_biolord_exp5 --n-articles 250
+)
+```
+
+| 점수 생성 단계 | CPU 본 실험 파일 | GPU 별도 측정 파일 |
+| --- | --- | --- |
+| 3번 E5 test 250편 | `test_e5_score_wall_s.txt` | `test_e5_wall_s.txt` |
+| 4번 BioLORD test 250편 | `test_biolord_score_wall_s.txt` | `test_biolord_wall_s.txt` |
+| 5번 BioLORD validation 2,886편 | `validation_biolord_wall_s.txt` | `validation_biolord_wall_s.txt` |
+| 5번 BioLORD test 250편 | `test_biolord_exp5_score_wall_s.txt` | `test_biolord_exp5_wall_s.txt` |
+
+주 비교 지표는 각 `score` 명령의 **외부 경과시간**입니다. 데이터 읽기, 모델 로딩, 초록 분할, 임베딩, 유사도 계산, JSON 저장을 포함합니다. JSON의 `embedding_time_s`도 따로 남기되, CPU 외부 타이머와 GPU 내부 타이머를 섞지 않습니다. GPU 데이터로 다시 계산하는 임계값은 아래 점검에 사용하고, 보정은 GPU 점수 생성 시간과 분리합니다.
+
+1. 대응하는 CPU·GPU 점수 JSON에서 입력·조각 해시, 라벨, 모델·tokenizer, 논문별 ID·gold가 일치하는지 확인합니다. `null_scores`와 유효 점수의 최대 절대 차이도 기록합니다.
+2. 기존 `ordering()`으로 test 논문별 평가 순서가 달라진 수를 기록합니다. 5번은 각 장치의 validation에서 정한 임계값을 적용하고, 각 정책에서 생략 논문 ID와 생략된 정답 양성 수를 비교합니다.
+3. 순서와 보수적 생략 결정이 같으면 참고용으로 **CPU 실측 전체 시간 − 해당 CPU 점수 생성 시간 + 대응하는 GPU 점수 생성 시간**을 계산할 수 있습니다. 5번은 validation과 test 점수 시간 둘 다 대입합니다. GPU 시간은 70B가 없는 상태에서 측정했으며, CPU와 GPU의 점수 생성 시점도 다릅니다. 순서나 생략 결정이 달라졌다면 점수 생성 시간과 달라진 건수만 보고합니다. 장치 자체의 속도 차이가 주 결론이라면 70B를 내린 동일 환경에서 CPU 점수 생성도 다시 짝지어 잽니다.
+
+GPU UUID·장치 로그·네 점수 JSON·타이머·보정 파일·비교 결과를 본 실험 폴더와 함께 백업합니다.
+
 ## 초록 포함 여부 재현
 
 고정된 BioDEX 리비전 `01a5dacdabd144a120af04931a11a99febd48432`의 각 parquet SHA를 검증했습니다. 초록 원문이 `fulltext_processed[:8000]`의 연속 부분 문자열인지 검사했습니다. 공백·대소문자 정규화 없이 검사했고 빈 초록은 세 split 모두 0편입니다.
