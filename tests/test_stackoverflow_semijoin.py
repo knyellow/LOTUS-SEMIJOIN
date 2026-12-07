@@ -12,7 +12,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from test_semijoin_pruning import BENCHMARK, load_baseline
+from tests.test_semijoin_pruning import BENCHMARK, load_baseline
 
 
 class TestStackOverflowSemiJoin(unittest.TestCase):
@@ -114,13 +114,18 @@ class TestStackOverflowSemiJoin(unittest.TestCase):
             replay, report = root / "replay.json", root / "comparison.json"
             proxy.replay(SimpleNamespace(scores=runs[0][0], source_dir=runs[0][1], threshold=None,
                                          calibration=calibration, policy="retain_95", output=replay), scoring=self.scoring)
-            proxy.report(SimpleNamespace(scores=runs[0][0], runs=runs, baseline_summary=paths,
-                                         replay=[replay], output=report), benchmark=adapter, scoring=self.scoring)
+            report_args = SimpleNamespace(scores=runs[0][0], runs=runs, baseline_summary=paths,
+                                          replay=[replay], output=report)
+            proxy.report(report_args, benchmark=adapter, scoring=self.scoring)
+            report_args.runs = runs[:1]
+            report_args.output = root / "missing-live-5.json"
+            proxy.report(report_args, benchmark=adapter, scoring=self.scoring)
         result = proxy.read_json(report)
         self.assertEqual(result["not_applicable_experiments"], [4])
         self.assertEqual(result["missing_experiments"], [])
         self.assertEqual([row["lm_calls"] for row in result["results"]], [20, 11, 11, 1, 1])
         self.assertTrue(all(row["vs_labels"]["f1"] == 1.0 for row in result["results"]))
+        self.assertEqual(proxy.read_json(report_args.output)["missing_experiments"], [5])
 
 
 if __name__ == "__main__":

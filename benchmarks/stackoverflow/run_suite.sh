@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Independent live runs of Full Join, fixed early stop, E5 ordering and E5 pruning.
 set -euo pipefail
-unset PYTHONOPTIMIZE
+# The shared BioDEX baseline reads PROMPT at import time. Stack Overflow supplies its own predicate.
+unset PYTHONOPTIMIZE PROMPT
 
 if [ "$#" -ne 4 ]; then
   echo 'Usage: bash run_suite.sh NEW_STUDY_DIR LLAMA_SERVER MODEL_GGUF SOURCE_DIR' >&2
