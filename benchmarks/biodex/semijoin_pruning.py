@@ -359,6 +359,7 @@ def calibrate_file(args, *, scoring=BIODEX_SCORING) -> None:
         {
             "scorer": scores["scorer"],
             "reactions": scores["reactions"],
+            "embedding_device": scores.get("embedding_device"),
             "validation_input_sha256": scores["input_sha256"],
             "policies": {"conservative": calibrate(scores, 1.0), "retain_95": calibrate(scores, 0.95)},
         },
@@ -383,6 +384,9 @@ def threshold_from_args(args, scores: dict, scoring=BIODEX_SCORING) -> tuple[flo
         calibration = read_json(args.calibration)
         if calibration["scorer"] != scores["scorer"] or calibration["reactions"] != scores["reactions"]:
             raise ValueError("Calibration must use the same model, representation, and reaction panel.")
+        calibration_device = calibration.get("embedding_device")
+        if calibration_device is not None and calibration_device != scores.get("embedding_device"):
+            raise ValueError("Calibration and test scores must use the same embedding device.")
         threshold = calibration["policies"][args.policy]["threshold"]
         source = {
             "kind": "validation_calibration",
@@ -740,6 +744,55 @@ def panel_topk_metrics(
     return topk
 
 
+def add_wall_times(results: list[dict], root: Path, *, stack_overflow: bool = False) -> None:
+    """Read fresh live phase measurements; replay has no measured execution time."""
+    def seconds(path: Path) -> float:
+        try:
+            value = float(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as error:
+            raise ValueError(f"Missing or invalid wall time: {path}") from error
+        if not math.isfinite(value) or value < 0:
+            raise ValueError(f"Invalid wall time: {path}")
+        return value
+
+    root = root.resolve()
+    seen = set()
+    for row in results:
+        preparation = test = first_use = None
+        if row["mode"] == "live":
+            number = row["experiment"]
+            name = "experiment5_conservative" if number == 5 and not stack_overflow else f"experiment{number}"
+            source = Path(row["source"])
+            expected = root / name
+            matches_study = source.is_relative_to(expected) if number <= 2 else source == expected
+            if number in seen or not matches_study:
+                raise ValueError("Timing requires one live run per experiment from the same study directory.")
+            seen.add(number)
+            workflow = root / f"{name}_workflow"
+            if number == 5:
+                if stack_overflow:
+                    preparation_path = root / "experiment5_preparation_wall_s.txt"
+                    test_path = root / "experiment5_test_wall_s.txt"
+                else:
+                    preparation_path = workflow / "preparation_wall_s.txt"
+                    test_path = workflow / "test_wall_s.txt"
+                preparation, test = seconds(preparation_path), seconds(test_path)
+            else:
+                test_path = (root / f"experiment{number}_total_wall_s.txt" if stack_overflow or number <= 2
+                             else workflow / "total_wall_s.txt")
+                preparation, test = 0.0, seconds(test_path)
+            if not stack_overflow and number >= 3:
+                status_path = workflow / "status.json"
+                status = read_json(status_path) if status_path.is_file() else None
+                if not isinstance(status, dict) or (
+                    status.get("experiment"), status.get("status"), status.get("exit_code")
+                ) != (number, "complete", 0):
+                    raise ValueError(f"Timing requires a completed workflow: {status_path}")
+            first_use = round(preparation + test, 2)
+        row.update(preparation_wall_s=preparation, test_wall_s=test,
+                   first_use_wall_s=first_use, total_wall_s=first_use)
+
+
 def report(args, *, benchmark=None, scoring=BIODEX_SCORING) -> None:
     """Standardize saved results after evaluation; never call the LLM or load the dataset."""
     baseline = benchmark_module(benchmark)
@@ -913,6 +966,14 @@ def report(args, *, benchmark=None, scoring=BIODEX_SCORING) -> None:
     distinct_output(args.output, inputs)
     experiments = {1, 2, *scoring.experiment_models}
     live_experiments = {row["experiment"] for row in results if row["mode"] == "live"}
+    timing_root = getattr(args, "timing_root", None)
+    timing_note = "Timing is not standardized by this report; retain original scope-labelled timing artifacts."
+    if timing_root is not None:
+        if any(summary.get("resumed") for _, _, summary, _, _ in live):
+            raise ValueError("Resumed runs have no fresh wall time; omit --timing-root.")
+        add_wall_times(results, timing_root, stack_overflow=benchmark is not None)
+        timing_note = ("Compare fresh live test_wall_s values. For experiment 5, first_use_wall_s "
+                       "(also total_wall_s) adds the separately measured preparation and test durations.")
     save_json(args.output, {
         "reference_scores_sha256": digest(reference),
         "results": results,
@@ -926,7 +987,7 @@ def report(args, *, benchmark=None, scoring=BIODEX_SCORING) -> None:
             "K and F1 is computed before averaging. Full Join uses candidate order and early stopping returns at most "
             "one accepted label. Missing pair CSVs or no panel positives yield null.",
             "Historical row IDs/counts do not prove identical source articles, prompts, weights, or server state.",
-            "Timing is not standardized by this report; retain original scope-labelled timing artifacts.",
+            timing_note,
             "Replay LLM counts are simulated policy costs; aggregation and replay make no additional LLM calls.",
         ],
     })
@@ -957,6 +1018,7 @@ def main(*, benchmark=None, scoring=BIODEX_SCORING) -> None:
     reporting.add_argument("--baseline-summary", type=Path, action="append", default=[])
     reporting.add_argument("--run", dest="runs", type=Path, nargs=2, action="append", default=[], metavar=("SCORES", "DIR"))
     reporting.add_argument("--replay", type=Path, action="append", default=[])
+    reporting.add_argument("--timing-root", type=Path, help="Study directory containing fresh live timing files.")
     reporting.add_argument("--output", type=Path, required=True)
     reporting.set_defaults(action=partial(report, benchmark=benchmark, scoring=scoring))
     for name, action in [("run", partial(run, benchmark=benchmark, scoring=scoring)), ("replay", partial(replay, scoring=scoring))]:

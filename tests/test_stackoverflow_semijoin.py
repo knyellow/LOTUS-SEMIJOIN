@@ -129,8 +129,17 @@ class TestStackOverflowSemiJoin(unittest.TestCase):
             replay, report = root / "replay.json", root / "comparison.json"
             proxy.replay(SimpleNamespace(scores=runs[0][0], source_dir=runs[0][1], threshold=None,
                                          calibration=calibration, policy="retain_95", output=replay), scoring=self.scoring)
+            timers = {
+                "experiment1_total_wall_s.txt": "100.00",
+                "experiment2_total_wall_s.txt": "47.11",
+                "experiment3_total_wall_s.txt": "41.23",
+                "experiment5_preparation_wall_s.txt": "10.12",
+                "experiment5_test_wall_s.txt": "28.23",
+            }
+            for name, seconds in timers.items():
+                (root / name).write_text(seconds + "\n", encoding="utf-8")
             report_args = SimpleNamespace(scores=runs[0][0], runs=runs, baseline_summary=paths,
-                                          replay=[replay], output=report)
+                                          replay=[replay], output=report, timing_root=root)
             proxy.report(report_args, benchmark=adapter, scoring=self.scoring)
             report_args.runs = runs[:1]
             report_args.output = root / "missing-live-5.json"
@@ -139,6 +148,9 @@ class TestStackOverflowSemiJoin(unittest.TestCase):
         self.assertEqual(result["not_applicable_experiments"], [4])
         self.assertEqual(result["missing_experiments"], [])
         self.assertEqual([row["lm_calls"] for row in result["results"]], [20, 11, 11, 1, 1])
+        self.assertEqual([row["preparation_wall_s"] for row in result["results"]], [0, 0, 0, 10.12, None])
+        self.assertEqual([row["test_wall_s"] for row in result["results"]], [100.0, 47.11, 41.23, 28.23, None])
+        self.assertEqual([row["first_use_wall_s"] for row in result["results"]], [100.0, 47.11, 41.23, 38.35, None])
         self.assertTrue(all(row["vs_labels"]["f1"] == 1.0 for row in result["results"]))
         self.assertEqual(
             [row["panel_label_rank_precision"] for row in result["results"]],

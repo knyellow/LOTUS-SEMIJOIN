@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One fresh experiment, including its own proxy preparation, under one outer timer.
+# Time fresh test processing and, for experiment 5, threshold preparation.
 set -euo pipefail
 unset PYTHONOPTIMIZE
 
@@ -7,6 +7,12 @@ case "${1:-}" in
   3|4) experiment="$1"; name="experiment$1" ;;
   5) experiment=5; name=experiment5_conservative ;;
   *) printf 'Usage: bash run_semijoin_experiment.sh {3|4|5} STUDY_DIR\n' >&2; exit 2 ;;
+esac
+phase="${3:-}"
+case "$phase" in
+  ''|--timed) ;;
+  --prepare) test "$experiment" = 5 ;;
+  *) exit 2 ;;
 esac
 study_dir="$(cd "${2:?STUDY_DIR is required}" && pwd -P)"
 script="$(cd "$(dirname "$0")" && pwd -P)/$(basename "$0")"
@@ -23,7 +29,7 @@ case "$REACTION_SET" in liver|haematologic) ;; *) exit 2 ;; esac
 test "$PROMPT" = paper
 workflow="$R/${name}_workflow"
 
-if [ "${3:-}" != --timed ]; then
+if [ -z "$phase" ]; then
   command -v setsid > /dev/null
   fresh "$workflow" "$R/$name"
   case "$experiment" in
@@ -78,21 +84,30 @@ for key in ('EMBED_DEVICE', 'EMBED_GPU_UUID', 'EMBED_HOST', 'EMBED_ORIGINAL_VISI
 PY
   preflight "$name"
   check_embedding_context
+  run_timed_phase() {
+    local child_phase="$1" timer="$2" log="$3"
+    starting_timer=true
+    setsid /usr/bin/time -f '%e' -o "$workflow/$timer" \
+      env SEMIJOIN_TIMED_CHILD="$name:$child_phase" bash "$script" "$experiment" "$study_dir" "$child_phase" \
+      > "$workflow/$log" 2>&1 &
+    timed_pid=$!
+    starting_timer=false
+    if [ -n "$pending_exit" ]; then cancel "$pending_exit"; fi
+    wait "$timed_pid"
+    timed_pid=''
+  }
+  test_timer=total_wall_s.txt
+  if [ "$experiment" = 5 ]; then
+    run_timed_phase --prepare preparation_wall_s.txt preparation.log
+    test_timer=test_wall_s.txt
+  fi
   printf '{"experiment":%s,"status":"running"}\n' "$experiment" > "$workflow/status.json"
-  starting_timer=true
-  setsid /usr/bin/time -f '%e' -o "$workflow/total_wall_s.txt" \
-    env SEMIJOIN_TIMED_CHILD="$name" bash "$script" "$experiment" "$study_dir" --timed \
-    > "$workflow/execution.log" 2>&1 &
-  timed_pid=$!
-  starting_timer=false
-  if [ -n "$pending_exit" ]; then cancel "$pending_exit"; fi
-  wait "$timed_pid"
-  timed_pid=''
+  run_timed_phase --timed "$test_timer" execution.log
   completed=true
   exit 0
 fi
 
-test "${SEMIJOIN_TIMED_CHILD:-}" = "$name"
+test "${SEMIJOIN_TIMED_CHILD:-}" = "$name:$phase"
 test -d "$workflow"
 score() {
   local model="$1" split="$2" output="$3" timing="$4"
@@ -123,14 +138,20 @@ print('Score input/panel/device checks passed:', sys.argv[1])
 PY
 }
 
+if [ "$phase" = --prepare ]; then
+  score biolord validation validation_biolord validation_biolord
+  /usr/bin/time -f '%e' -o "$R/calibration_wall_s.txt" \
+    python semijoin_pruning.py calibrate "$R/validation_biolord.json" \
+    --output "$R/thresholds.json" > "$R/calibration.log" 2>&1
+  test -s "$R/thresholds.json"
+  exit 0
+fi
+
 case "$experiment" in
   3) score e5 test test_e5 test_e5_score; test_scores=test_e5 ;;
   4) score biolord test test_biolord test_biolord_score; test_scores=test_biolord ;;
   5)
-    score biolord validation validation_biolord validation_biolord
-    /usr/bin/time -f '%e' -o "$R/calibration_wall_s.txt" \
-      python semijoin_pruning.py calibrate "$R/validation_biolord.json" \
-      --output "$R/thresholds.json" > "$R/calibration.log" 2>&1
+    test -s "$R/thresholds.json"
     score biolord test test_biolord_exp5 test_biolord_exp5_score
     test_scores=test_biolord_exp5
     ;;

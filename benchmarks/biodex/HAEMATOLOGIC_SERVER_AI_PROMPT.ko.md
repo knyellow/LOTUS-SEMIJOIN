@@ -11,7 +11,9 @@
 
 GPU를 확인할 수 없거나 시험 실패·OOM·장치 이탈이 나면 후속 실험을 중단하고 장치·메모리·오류 로그와 부분 결과를 보존해. 실패한 단계와 가능한 GPU 설정을 나에게 알려주고, 배정·배치·모델 설정을 바꾸거나 재실행하기 전에 내 결정을 기다려. CPU 임베딩으로 전환하지 마.
 
-comparison.json의 live 5개·replay 2개와 완료 로그를 대조하고, live별 호출 수·논문 단위 F1·전체 시간과 5번의 양성 누락 수를 정리해. 같은 파일의 panel_label_topk에서 라벨 RP·P·R·F1@5·10·20도 확인해. 모든 test·validation 점수 JSON에서 embedding_device가 cuda:0인지 확인하고, embedding-choice.json의 물리 UUID와 시험 로그, 70B의 GPU 프로세스 기록을 함께 보존해. 실행 로그의 실패·잘림·무효 점수도 확인해.
+5번은 같은 BioLORD·GPU에서 validation 점수와 임계값을 먼저 준비해. 임계값을 고정한 뒤 새 test 점수 생성부터 생략·LLM 판정·저장까지 별도로 재는 경로를 써. 두 구간 동안 5번의 70B 서버는 GPU에 계속 올라 있어야 해.
+
+comparison.json의 live 5개·replay 2개와 완료 로그를 대조해. live별 호출 수·논문 단위 F1·test_wall_s와 5번의 양성 누락 수를 정리해. 5번은 preparation_wall_s와 first_use_wall_s도 따로 보고하고, 원본 preparation_wall_s.txt·test_wall_s.txt와 확인해. Replay 시간 필드는 null이야. 같은 파일의 panel_label_topk에서 라벨 RP·P·R·F1@5·10·20도 확인해. 모든 test·validation 점수 JSON에서 embedding_device가 cuda:0인지 확인하고, embedding-choice.json의 물리 UUID와 시험 로그, 70B의 GPU 프로세스 기록을 함께 보존해. 실행 로그의 실패·잘림·무효 점수도 확인해.
 
 실험이 끝나면 본 실험 결과 폴더 전체를 .tar.gz로 묶어줘. GPU 보조 측정 폴더가 따로 생겼으면 그 폴더도 통째로 묶어줘. tar -tzf로 1·2번의 라벨별 *_join.csv, 3~5번의 articles.json과 원본 test 점수 JSON, validation·threshold·replay·comparison 파일, 서버와 실험 로그·타이머가 들어갔는지 확인해줘. 각 실험의 요약과 생성된 진행 기록도 포함해줘. 나중에 이 원본으로 RP@K와 라벨 F1@K를 재계산할 수 있어야 해.
 

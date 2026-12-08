@@ -51,14 +51,17 @@ score() {
     --split "$split" --model e5 --device "$EMBED_DEVICE" "${limit[@]}" --output "$R/$output.json" > "$R/$output.log" 2>&1
   stack_cli verify-scores "$R/$output.json" "$split" "$EMBED_DEVICE"
 }
+prepare_pruning() {
+  score validation validation_e5
+  /usr/bin/time -f '%e' -o "$R/calibration_wall_s.txt" \
+    python -m stackoverflow.semijoin calibrate "$R/validation_e5.json" \
+    --output "$R/thresholds.json" > "$R/calibration.log" 2>&1
+  test -s "$R/thresholds.json"
+}
 workflow() {
   local number="$1" test_scores=test_e5
   local -a policy=()
   if [ "$number" = 5 ]; then
-    score validation validation_e5
-    /usr/bin/time -f '%e' -o "$R/calibration_wall_s.txt" \
-      python -m stackoverflow.semijoin calibrate "$R/validation_e5.json" \
-      --output "$R/thresholds.json" > "$R/calibration.log" 2>&1
     test_scores=test_e5_exp5
     policy=(--calibration "$R/thresholds.json" --policy conservative)
   fi
@@ -67,7 +70,7 @@ workflow() {
     python -m stackoverflow.semijoin run "$R/$test_scores.json" --experiment "$number" \
     "${policy[@]}" --output-dir "$R/experiment$number" > "$R/experiment${number}_llm.log" 2>&1
 }
-export -f stack_cli score workflow
+export -f stack_cli score prepare_pruning workflow
 
 baseline_subdir=llama3.1-70b/stackoverflow/tag/n=250
 for experiment in 1 2 3 5; do
@@ -76,15 +79,21 @@ for experiment in 1 2 3 5; do
   preflight "$name"
   if [ "$experiment" = 1 ]; then probe_embedding_gpu e5; fi
   check_embedding_context
-  timer=(/usr/bin/time -f '%e' -o "$R/${name}_total_wall_s.txt")
+  timer="$R/${name}_total_wall_s.txt"
+  if [ "$experiment" = 5 ]; then
+    run_job "$R/${name}_prepare.log" \
+      /usr/bin/time -f '%e' -o "$R/${name}_preparation_wall_s.txt" bash -euo pipefail -c 'prepare_pruning'
+    timer="$R/${name}_test_wall_s.txt"
+  fi
   if [ "$experiment" -le 2 ]; then
     mode=full
     if [ "$experiment" = 2 ]; then mode=early; fi
-    run_job "$R/$name.log" "${timer[@]}" env STACK_RESULTS_DIR="$R/$name" \
+    run_job "$R/$name.log" /usr/bin/time -f '%e' -o "$timer" env STACK_RESULTS_DIR="$R/$name" \
       python -m stackoverflow.semijoin baseline "$mode"
     test -s "$R/$name/$baseline_subdir/summary_$mode.json"
   else
-    run_job "$R/$name.log" "${timer[@]}" bash -euo pipefail -c 'workflow "$1"' -- "$experiment"
+    run_job "$R/$name.log" /usr/bin/time -f '%e' -o "$timer" \
+      bash -euo pipefail -c 'workflow "$1"' -- "$experiment"
     test -s "$R/$name/summary.json"
     test -s "$R/$name/articles.json"
   fi
@@ -103,17 +112,4 @@ stack_cli report --scores "$R/test_e5.json" \
   --run "$R/test_e5.json" "$R/experiment3" \
   --run "$R/test_e5_exp5.json" "$R/experiment5" \
   --replay "$R/experiment5_conservative_replay.json" \
-  --replay "$R/experiment5_retain_95_replay.json" --output "$R/comparison.json"
-python - "$R" <<'PY'
-import sys
-from pathlib import Path
-from biodex.semijoin_pruning import read_json, save_json
-
-root = Path(sys.argv[1])
-path = root / "comparison.json"
-result = read_json(path)
-for row in result["results"]:
-    timer = root / f"experiment{row['experiment']}_total_wall_s.txt"
-    row["total_wall_s"] = float(timer.read_text()) if row["mode"] == "live" else None
-save_json(path, result)
-PY
+  --replay "$R/experiment5_retain_95_replay.json" --timing-root "$R" --output "$R/comparison.json"

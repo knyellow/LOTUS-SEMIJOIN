@@ -45,19 +45,19 @@ bash benchmarks/biodex/run_haematologic_suite.sh \
   /path/to/Meta-Llama-3.1-70B-Instruct-Q4_K_M.gguf
 ```
 
-| 실험 | 해당 실험의 타이머 안에서 하는 일 | 전체 시간 파일 |
+| 실험 | 각 타이머 안에서 하는 일 | 외부 시간 파일 |
 | --- | --- | --- |
 | 1. Full Join + Projection | 250편 × 10라벨 평가, 투영, 체크포인트와 결과 저장 | `experiment1_total_wall_s.txt` |
 | 2. 고정 순서 + 조기 종료 | 자기 폴더에서 새 판정·저장. 1번의 체크포인트와 판정을 읽지 않습니다. | `experiment2_total_wall_s.txt` |
 | 3. E5 정렬 + 조기 종료 | E5 test 점수 생성 → 새 LLM 판정·저장 | `experiment3_workflow/total_wall_s.txt` |
 | 4. BioLORD 정렬 + 조기 종료 | BioLORD test 점수 생성 → 새 LLM 판정·저장 | `experiment4_workflow/total_wall_s.txt` |
-| 5. BioLORD + 보수적 pruning | BioLORD validation 점수 생성 → 임계값 계산 → 독립 BioLORD test 점수 생성 → 생략과 새 LLM 판정·저장 | `experiment5_conservative_workflow/total_wall_s.txt` |
+| 5. BioLORD + 보수적 pruning | 준비는 BioLORD validation 점수 생성과 임계값 확정. Test는 새 BioLORD test 점수 생성, 생략·새 LLM 판정·저장 | `experiment5_conservative_workflow/preparation_wall_s.txt` · `test_wall_s.txt` |
 
-1~5번의 전체 시간은 각 실험에 필요한 처리와 결과 저장을 한 번에 잰 경과시간입니다. 3~5번의 전체 시간에는 점수 파일 검증도 포함됩니다. 서버 준비와 상태 확인, 최초 다운로드와 실행 전 입력 확인, 실측 후 replay 및 공통 보고서는 시간 밖입니다. 각 실험의 서버 PID·로그와 판정 결과를 따로 저장합니다. 중단되면 결과 폴더를 보존하고, 새 실측이 필요할 때는 다른 출력 폴더를 사용합니다.
+**1~5번은 test 처리 시간으로 비교합니다.** 1~4번은 기존 외부 타이머 값을 사용합니다. 5번의 준비가 끝나면 같은 BioLORD와 같은 GPU로 새 test 점수를 계산하고, 고정한 임계값을 적용합니다. 이 동안 해당 실험의 70B 서버는 GPU에 계속 올라 있습니다. 준비와 test를 각각 외부에서 잰 뒤 두 값의 합을 5번의 최초 사용 비용으로 보고합니다. 3~5번은 해당 구간의 점수 파일 검증도 포함합니다. 서버 준비·상태 확인, 최초 다운로드·실행 전 입력 확인, 실측 후 replay·공통 보고서는 시간 밖입니다. 각 실험의 서버 PID·로그와 판정 결과를 따로 저장합니다. 중단되면 결과 폴더를 보존하고, 새 실측이 필요할 때는 다른 출력 폴더를 사용합니다.
 
 각 실행은 별도 프로세스·체크포인트·점수 파일을 사용합니다. 70B 서버의 이전 요청 KV 캐시도 새 프로세스에 넘어가지 않습니다. 미리 준비한 모델·데이터 파일과 OS 파일 캐시는 같은 장비에서 공유되므로 디스크 캐시나 온도 변동까지 통제하는 측정은 아닙니다. 간 패널은 3→4→5→1→2를 단일 서버 프로세스로 실행했습니다. **새 혈액 패널 안의 실측 시간을 직접 비교하고, 간 패널과의 절대 시간 차이는 참고값으로 표시합니다.**
 
-모두 끝나면 `comparison.json`에서 다섯 live 결과의 `lm_calls`, `vs_labels`, `vs_join_full`, `total_wall_s`를 읽습니다. 두 replay는 4번의 저장 판정에 5번의 임계값을 적용한 보조 결과이므로 `total_wall_s`는 비워 둡니다. `completed_experiments.log`의 완료 순서와 `missing_experiments=[]`를 확인합니다. 5번에서 생략된 정답 양성은 `experiment5_conservative/summary.json`의 `n_positive_pruned`에서 확인합니다. 실행 로그에서 요청 오류·입력 잘림을, 점수 로그에서 `null_scores`를 확인합니다.
+모두 끝나면 `comparison.json`에서 다섯 live 결과의 `lm_calls`, `vs_labels`, `vs_join_full`, `test_wall_s`를 읽습니다. 5번은 `preparation_wall_s`와 `first_use_wall_s`도 함께 확인합니다. `total_wall_s`는 `first_use_wall_s`와 같은 값입니다. 1~4번의 별도 준비 비용은 `0`, 두 replay의 시간 필드는 모두 `null`입니다. `completed_experiments.log`의 완료 순서와 `missing_experiments=[]`를 확인합니다. 5번에서 생략된 정답 양성은 `experiment5_conservative/summary.json`의 `n_positive_pruned`에서 확인합니다. 실행 로그와 5번 workflow의 `preparation.log`에서 실패를, LLM 로그에서 입력 잘림을, 점수 로그에서 `null_scores`를 확인합니다.
 
 같은 파일의 `results[].panel_label_topk`에서 후보 라벨 RP·P·R·F1@5·10·20을 읽습니다. 1·2번의 라벨별 `*_join.csv`와 3~5번의 `articles.json`·test 점수 JSON을 보관하면 타이머 밖에서 다시 계산할 수 있습니다. [공통 계산 기준](NEGATIVE_PRUNING_RUNBOOK.ko.md#품질-집계)
 
@@ -115,7 +115,7 @@ export GPU_RESULTS='/absolute/path/to/new_gpu_score_run'
 
 1. 대응하는 CPU·GPU 점수 JSON에서 입력·조각 해시, 라벨, 모델·tokenizer, 논문별 ID·gold가 일치하는지 확인합니다. `null_scores`와 유효 점수의 최대 절대 차이도 기록합니다.
 2. 기존 `ordering()`으로 test 논문별 평가 순서가 달라진 수를 기록합니다. 5번은 각 장치의 validation에서 정한 임계값을 적용하고, 각 정책에서 생략 논문 ID와 생략된 정답 양성 수를 비교합니다.
-3. 순서와 보수적 생략 결정이 같으면 참고용으로 **CPU 실측 전체 시간 − 해당 CPU 점수 생성 시간 + 대응하는 GPU 점수 생성 시간**을 계산할 수 있습니다. 5번은 validation과 test 점수 시간 둘 다 대입합니다. GPU 시간은 70B가 없는 상태에서 측정했으며, CPU와 GPU의 점수 생성 시점도 다릅니다. 순서나 생략 결정이 달라졌다면 점수 생성 시간과 달라진 건수만 보고합니다. 장치 자체의 속도 차이가 주 결론이라면 70B를 내린 동일 환경에서 CPU 점수 생성도 다시 짝지어 잽니다.
+3. 순서와 보수적 생략 결정이 같으면 대응하는 CPU 점수 시간을 GPU 점수 시간으로 바꾼 값을 **추정치**로 표시할 수 있습니다. 5번의 test 추정에는 test 점수 시간만 대입합니다. 준비와 test를 포함한 최초 사용 비용을 추정할 때는 validation과 test 점수 시간을 모두 대입합니다. 두 구간을 한 번에 잰 과거 기록은 당시 범위의 전체 시간 추정에 사용합니다. GPU 보조 시간은 70B가 없는 상태에서 잽니다. 순서나 생략 결정이 달라졌다면 점수 생성 시간과 달라진 건수만 보고합니다. 장치 자체의 속도 차이가 주 결론이라면 70B를 내린 동일 환경에서 CPU 점수 생성도 다시 짝지어 잽니다.
 
 GPU UUID·장치 로그·네 점수 JSON·타이머·보정 파일·비교 결과를 본 실험 폴더와 함께 백업합니다.
 

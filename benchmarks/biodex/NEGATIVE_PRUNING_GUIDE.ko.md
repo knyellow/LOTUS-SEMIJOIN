@@ -14,7 +14,7 @@ Semi-join은 각 논문에 대해 **조건을 만족하는 라벨이 하나라�
 | **4: BioLORD 정렬** | 같은 초록 조각을 BioLORD로 점수화합니다. | E5보다 witness를 앞에서 찾는지 |
 | **5: BioLORD + pruning** | 자체 validation 보정·test 점수 생성 후 낮은 점수 논문을 생략합니다. | 준비 비용을 포함한 추가 절감과 정답 누락의 교환 |
 
-**새 실측은 3→4→5 각 1회, 총 3회입니다.** 기존 70B 1·2번의 원본을 확보한 경우 같은 보고서에 집계할 수 있습니다. 3·4·5번은 점수 생성부터 독립 실행합니다. 5번의 validation·보정도 전체 시간에 포함하고, 실측 후 두 threshold의 replay는 추가 LLM 호출 없이 별도 수행합니다.
+**새 실측은 3→4→5 각 1회, 총 3회입니다.** 기존 70B 1·2번의 원본을 확보한 경우 같은 보고서에 집계할 수 있습니다. 3·4·5번은 test 점수 생성부터 독립 실행합니다. 5번은 validation·임계값 준비를 먼저 마치고 별도 타이머로 test를 잽니다. 두 시간의 합을 5번의 최초 사용 비용으로 함께 보고합니다. 실측 후 두 임계값의 replay는 추가 LLM 호출 없이 수행합니다.
 
 3·4번은 같은 pair 판정이 주어지면 순서만 바꿔도 선택 결과가 같습니다. 5번은 논문을 생략하므로 결과를 바꿀 수 있는 근사 최적화입니다. 실제 live 실행은 LLM 판정 변동이 있을 수 있어 품질도 함께 측정합니다.
 
@@ -52,7 +52,7 @@ Semi-join은 각 논문에 대해 **조건을 만족하는 라벨이 하나라�
 | 파일 | 역할과 변경 이유 |
 |---|---|
 | [semijoin_pruning.py](semijoin_pruning.py) | 점수 생성·보정·실험 실행·replay·집계를 연결합니다. |
-| [run_semijoin_experiment.sh](run_semijoin_experiment.sh) | 실험별 필수 단계를 독립 실행하고 전체 외부 시간·성공/실패 상태를 기록합니다. |
+| [run_semijoin_experiment.sh](run_semijoin_experiment.sh) | 각 실험의 test 처리 시간과 완료 상태를 기록합니다. 5번은 test 전에 임계값 준비 시간도 측정합니다. |
 | [semijoin_baseline.py](semijoin_baseline.py) | 기존 설정·로더·조기 종료 실행기에 선택적 기능만 추가했습니다. |
 | [sentence_transformers_rm.py](../../lotus/models/sentence_transformers_rm.py) | 기존 임베딩 래퍼를 그대로 사용합니다. |
 | [sem_join.py](../../lotus/sem_ops/sem_join.py) | 기존 pair 판정 경로를 그대로 사용합니다. |
@@ -62,8 +62,9 @@ Semi-join은 각 논문에 대해 **조건을 만족하는 라벨이 하나라�
 ```text
 실행기      3: E5 test score → run
            4: BioLORD test score → run
-           5: BioLORD validation score → calibrate → 자체 test score → run
-           각 묶음 전체 외부 시간 측정, 이후 replay/report는 별도
+           5 준비: BioLORD validation score → calibrate
+           5 test: 자체 BioLORD test score → run
+           각 구간의 외부 시간을 측정하고, 이후 replay/report 수행
 score      load_articles(include_abstract=True)
            → abstract_chunks → SentenceTransformersRM → 조각별 점수의 max
 calibrate  validation 점수·gold → calibrate → 두 threshold
@@ -180,7 +181,7 @@ threshold = finite_positive_scores[
 
 `report`는 선택 논문 ID를 같은 gold ID와 비교해 P/R/F1을 다시 계산합니다. 기존 `baseline.prf()`를 재사용해 반올림을 통일하고 정수 TP·FP·FN을 붙입니다. 저장된 실행 설정을 비교하므로 집계 컴퓨터의 모델 기본값으로 과거 설정을 덮어 해석하지 않습니다.
 
-이번 입력에는 과거 원본을 넣지 않아 `missing_experiments=[1,2]`, `vs_join_full=null`이 정상입니다. 공통 보고서는 품질·편수·호출 수를 집계하며 시간과 witness 순위는 원본 결과에서 읽습니다.
+이번 입력에는 과거 원본을 넣지 않아 `missing_experiments=[1,2]`, `vs_join_full=null`이 정상입니다. 공통 보고서는 품질·편수·호출 수를 집계하고 `--timing-root`를 받으면 외부 시간 파일도 함께 읽습니다. Witness 순위는 원본 결과에서 확인합니다.
 
 ## 5. 저장·재개·검증이 필요한 이유
 
@@ -192,9 +193,9 @@ threshold = finite_positive_scores[
 | `progress.jsonl` | 평가 완료 논문의 `_qid`, `matched`, `lm_calls`, `time_s` |
 | `articles.json` | 생략 논문을 포함한 전체 결과·gold·순위 |
 | `summary.json` | 실측 LLM 실행의 품질·편수·호출 수·내부 시간 |
-| `실험명_workflow/` | 독립 묶음의 status·전체 외부 시간·실행 로그. 5번은 validation·보정도 포함 |
+| `실험명_workflow/` | 완료 상태, test 외부 시간과 실행 로그. 5번은 별도 준비 시간과 로그도 기록 |
 | Replay JSON | 원본 manifest, 새 `summary`, 새 `articles` 배열 |
-| `comparison.json` | `results` 배열과 공통 품질·출처·누락 실험 정보 |
+| `comparison.json` | 실험별 공통 품질·시간·출처와 누락 실험 정보 |
 
 모델·입력·정렬이 바뀐 기록을 섞으면 호출 수와 품질의 의미가 달라집니다. 따라서 점수는 덮어쓰지 않고, 같은 설정만 같은 폴더에서 재개하며, 새 시간 측정은 새 출력에서 시작합니다. 정확한 명령은 [중단 시 재개](NEGATIVE_PRUNING_RUNBOOK.ko.md#중단-시-재개)를 참고하세요.
 
@@ -264,21 +265,23 @@ net_fn_change = additional_fn - new_tp_in_5
 
 ### 실행시간
 
-주 지표는 **실험별 필수 단계 전체를 한 번에 잰 외부 wall time**입니다. 3번은 E5 test score→LLM, 4번은 BioLORD test score→LLM, 5번은 **validation score→threshold 보정→자체 test score→pruning·LLM**입니다. 점수 파일을 공유해 시간을 나눠 더하지 않습니다. 공통 파일 다운로드·서버 기동·장치 시험·연결 점검은 사전 단계이며, replay와 report는 실측 후 분석입니다. [시간 확인](NEGATIVE_PRUNING_RUNBOOK.ko.md#시간과-순위-확인)에서 명령·파일명을 확인하세요.
+주 시간 지표는 **test 처리 시간 `test_wall_s`**입니다. 3번은 E5 test 점수 생성부터, 4번은 BioLORD test 점수 생성부터, 5번은 자체 BioLORD test 점수 생성부터 각각 판정과 저장까지 잽니다. 5번은 먼저 같은 모델·GPU에서 validation 점수와 고정 임계값을 만드는 시간 `preparation_wall_s`를 별도로 잽니다. 두 구간 동안 70B 서버는 GPU에 유지합니다. 두 타이머의 합이 최초 사용 비용 `first_use_wall_s`입니다. 공통 다운로드·서버 기동·장치 시험·연결 점검과 실측 후 replay·report는 시간 밖입니다. [시간 확인](NEGATIVE_PRUNING_RUNBOOK.ko.md#시간과-순위-확인)
 
 <details>
-<summary>전체·단계·내부 시간과 재개를 구분하기</summary>
+<summary>구간별 타이머, 단계별 로그와 재개 시 주의점</summary>
 
 | 값 | 측정 범위 |
 |---|---|
-| `실험명_workflow/total_wall_s.txt` | 주 시간. 전체 필수 단계·프로세스·검증·입출력까지 포함하며 status complete·exit 0·새 묶음 완료일 때만 유효 |
-| 각 단계 `*_wall_s.txt` | score·calibrate·run 명령별 외부 시간. 부표이며 주 시간을 다시 합산하는 재료로 쓰지 않음 |
+| 3·4번의 `실험명_workflow/total_wall_s.txt` 및 5번의 `experiment5_conservative_workflow/test_wall_s.txt` | 각 실험의 test 처리 시간. 해당 구간의 프로세스·검증·입출력 포함 |
+| `experiment5_conservative_workflow/preparation_wall_s.txt` | 5번의 BioLORD validation 점수 생성·검증·저장 및 임계값 보정·저장 시간 |
+| `comparison.json`의 `first_use_wall_s`·`total_wall_s` | 두 필드는 같은 값입니다. 별도 준비가 없는 3·4번은 test 시간, 5번은 준비와 test 외부 시간의 합입니다. Replay의 시간은 모두 `null`입니다. |
+| 각 단계 `*_wall_s.txt` | score·calibrate·run 명령별 외부 시간. 구간 비용의 세부 내역을 읽는 데 사용합니다. |
 | `embedding_time_s` | 단일 score에서 모델 로딩부터 tokenizer·조각·벡터·유사도 집계까지. 처음 데이터 읽기와 이후 gold 행 구성·입력/tokenizer 해시 계산·JSON 저장·null 로그 제외 |
 | `invocation_time_s` | `run_locked()`의 점수·데이터 읽기부터 검증·정렬·gate·LM 평가·논문별 결과 구성까지. 함수 진입 전 준비와 이후 요약 지표 계산·JSON 저장 제외 |
 | `estimated_embedding_plus_run_time_s` | 기존 test score 내부 시간 + run 내부 시간의 추정값. **5번 validation·보정 비용이 없어 전체 시간이 아님** |
 | 기존 `time_s` | 과거 Full의 청크 합 또는 Early Stopping 실행기 내부 시간. 주 외부 시간과 비교하지 않음 |
 
-실행기는 먼저 새 workflow 폴더를 선점하고 상태를 기록합니다. HUP·INT·TERM이면 측정 작업 그룹에 종료를 전달하고 실패로 기록하며 공유 70B 서버는 유지합니다. SIGKILL·노드 종료로 `running`이 남아도 성공이 아닙니다. 실패·중단·일부 단계 재개는 전체 시간을 미측정으로 표시하며, GNU time에 숫자가 남았다는 이유만으로 채택하지 않습니다. `summary.resumed=false`라도 이미 계산한 score/calibration부터 재개했다면 전체 시간은 복원되지 않습니다. 병렬 논문 시간·shard 합·재개 잔여 시간·완료 재호출 시간도 전체 시간으로 사용하지 않습니다.
+실행기는 먼저 새 workflow 폴더를 선점하고 상태를 기록합니다. HUP·INT·TERM이면 측정 작업 그룹에 종료를 전달하고 실패로 기록하며 공유 70B 서버는 유지합니다. 상태 `complete`, 종료 코드 0, 모든 단계의 새 실행이 확인된 경우에만 측정값을 사용합니다. 실패·중단·일부 단계 재개 시 타이머 값은 부분 기록으로 보존합니다. `summary.resumed=false`여도 이미 계산한 점수나 보정을 가져와 실행했다면 처음부터 걸린 시간은 복원할 수 없습니다. 병렬 논문 시간이나 shard를 합한 값은 외부 경과시간과 범위가 다릅니다.
 
 다운로드된 파일·가동된 70B 서비스에서 출발하는 비용입니다. 최초 다운로드나 실제 측정 중 추가 다운로드, 과거와 다른 장비·서버·cache 조건은 별도로 명시합니다. 확인되지 않은 과거 시간은 참고값이고 같은 현재 환경의 3~5번을 주 비교로 사용합니다.
 

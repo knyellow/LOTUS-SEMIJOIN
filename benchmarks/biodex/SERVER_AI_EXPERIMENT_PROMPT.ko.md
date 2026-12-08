@@ -46,7 +46,7 @@ Runbook의 서버 준비 절을 순서대로 실행하세요. 기존 LOTUS Pytho
 
 ## 3. 독립된 3→4→5 실측
 
-설정 파일과 최초 장치 선택 기록을 준비한 뒤, Runbook의 `benchmarks/biodex` 작업 위치에서 다음을 차례로 실행하세요. 각 명령은 전용 workflow 폴더에 성공/실패 상태와 전체 외부 시간을 기록합니다. 출력이 있으면 덮어쓰지 않고 중단합니다.
+설정 파일과 최초 장치 선택 기록을 준비한 뒤, Runbook의 `benchmarks/biodex` 작업 위치에서 다음을 차례로 실행하세요. 각 명령은 전용 workflow 폴더에 완료 상태와 타이머를 기록합니다. 5번은 준비와 test 시간을 각각 기록합니다. 기존 출력이 있으면 중단합니다.
 
 ```bash
 bash run_semijoin_experiment.sh 3 "$R"
@@ -57,21 +57,21 @@ bash run_semijoin_experiment.sh 5 "$R"
 cat "$R/experiment5_conservative_workflow/status.json"
 ```
 
-| 실험 | 한 번의 전체 타이머 안에서 수행 | 고유 test 점수 |
+| 실험 | 구간별 작업 | 고유 test 점수 |
 |---|---|---|
 | 3 | E5 test score → 정렬·LLM 조기 종료 | `test_e5.json` |
 | 4 | BioLORD test score → 정렬·LLM 조기 종료. **Validation·보정 없음** | `test_biolord.json` |
-| 5 | BioLORD validation 전체 score → 두 threshold 보정 → **자체 BioLORD test score** → conservative pruning·LLM | `test_biolord_exp5.json` |
+| 5 | 준비는 BioLORD validation 전체 점수 생성·두 임계값 확정. Test는 **새 BioLORD test 점수 생성**·보수적 pruning·LLM 판정·저장 | `test_biolord_exp5.json` |
 
 100%·95%는 validation 정답 양성 중 LLM 평가 대상으로 남기는 비율입니다. 최종 LLM recall이나 test 보존율의 보장은 아닙니다. Test 정답 양성이 10편인 이번 비교에서는 보존율과 함께 `9/10편`처럼 실제 편수도 보고하세요.
 
-5번은 4번의 점수나 판정을 실행 입력으로 재사용하지 않습니다. 5번의 validation·보정 시간까지 5번 전체 시간에 포함합니다. 규칙은 미리 정한 100%/95%이며 실제 수치는 5번에서 validation만으로 계산합니다. 두 수치가 같아도 정상입니다.
+5번은 자체 점수와 판정 기록을 생성합니다. 동일한 BioLORD·GPU와 GPU에 올라 있는 70B 서버를 두 구간 동안 유지합니다. 미리 정한 100%·95% 규칙으로 validation에서 두 임계값을 계산하고, 보수적 임계값을 고정한 뒤 test 타이머를 시작합니다. 두 수치가 같아도 정상입니다.
 
 각 실행의 종료 코드·상태·점수 입력 검사·`summary.json`·`articles.json`을 확인한 뒤 다음으로 진행하세요. 새 LLM test 실측은 3회뿐입니다. 전부 pruning되면 5번 progress가 없어도 정상입니다.
 
 ## 4. 실측 후 replay와 공통 집계
 
-세 실측을 마친 뒤 Runbook의 replay와 report 명령을 실행합니다. 이 분석은 전체 타이머 밖입니다.
+세 실측을 마친 뒤 Runbook의 replay와 `report --timing-root "$R"` 명령을 실행합니다. 이 분석은 실측 타이머 밖입니다. 어느 실험이든 기존 점수부터 재개했거나 외부에 보관된 과거 결과를 집계해야 한다면 `--timing-root`를 생략한 별도 품질 보고서를 사용합니다.
 
 - 두 replay는 **원본 4번의 `test_biolord.json` + 완료 `experiment4/` + 5번 `thresholds.json`**을 사용합니다. 보조 retain_95의 별도 live 실행은 하지 마세요.
 - **출력 경로 보호:** `calibrate`·`replay` CLI에는 다른 기존 파일을 출력으로 지정했을 때 덮어쓸 수 있는 알려진 제약이 있습니다. Runbook의 고정 파일명과 `fresh` 검사를 유지하고, 각 명령의 실제 출력 경로가 비어 있는지 먼저 확인하세요. 이번 실행에서 코드를 수정하거나 기존 결과를 덮어쓰지 마세요.
@@ -87,16 +87,17 @@ cat "$R/experiment5_conservative_workflow/status.json"
 | 논리 LLM 비용 | `lm_calls`. HTTP 재시도·토큰 수와 다릅니다. Replay는 모의 비용이며 추가 실제 호출 0회 |
 | 순서 효과 | 첫 gold 순위와 첫 LLM 수락 순위를 구분. 미매칭 K회·생략 0회를 순위로 넣지 않으며 LLM 비교는 공통 ID·편수 표시 |
 | Pruning 손실 | Live `summary.json` 또는 replay JSON의 `summary`에서 `n_positive_pruned`·`positive_retention`, 공통 `results[].vs_labels`에서 recall·f1을 읽음. 4번만 찾은 정답 수와 live 5번이 새로 찾은 정답 수를 양쪽 `articles`의 선택 gold ID로 각각 계산해 FN 순변화와 구분. Replay/live를 구분 |
-| 주 실행시간 | 각 `실험명_workflow/total_wall_s.txt`. **단계별 시간을 더한 값으로 대체하지 않음** |
-| 보조 시간 | 각 score/calibrate/run `*_wall_s.txt`. 내부 `embedding_time_s`·`invocation_time_s`와 측정 범위 구분 |
+| 주 실행시간 | `comparison.json`의 `test_wall_s`. 3·4번은 각 workflow의 `total_wall_s.txt`, 5번은 `experiment5_conservative_workflow/test_wall_s.txt`가 원본 |
+| 5번 준비와 최초 사용 비용 | `preparation_wall_s`는 같은 5번 workflow의 `preparation_wall_s.txt`에서 읽음. `first_use_wall_s`는 두 구간 타이머의 합이며 `total_wall_s`와 같음. Replay 시간은 모두 `null` |
+| 보조 시간 | 각 score·calibrate·run `*_wall_s.txt`. 내부 `embedding_time_s`·`invocation_time_s`는 범위가 다른 상세 기록 |
 | Null 요약 | `test_e5_score.log`, `test_biolord_score.log`, `validation_biolord.log`, `test_biolord_exp5_score.log`의 `null_scores=` 개수·영향 논문 수·qids |
 | LLM 응답 진단 | `experiment3.log`, `experiment4.log`, `experiment5_conservative.log`와 별도의 재개 로그에서 `defaulting to True`와 `was truncated by the max_tokens limit`가 나온 줄 수 |
 
 LLM 응답 진단은 타이머 밖에서 **최초·재개 로그별로** 집계하고 각 파일의 절대 경로를 함께 기록하세요. 읽을 수 있는 전체 로그에 문구가 없으면 `0건`, 일부 구간만 남았으면 `남은 구간 N건`, 로그를 읽을 수 없으면 `미확인`, 실행하지 않았으면 `미실행`으로 표시하세요. 잘림과 파싱 실패는 한 응답에서 함께 발생할 수 있으므로 합산하지 않습니다. 이 기록은 로그 이벤트 수이며 개별 오탐 논문과의 연결은 확인할 수 없습니다.
 
-Runbook의 시간·순위 확인 Python을 실행하세요. 상태 `complete`, 종료 코드 0, 새 묶음의 모든 단계 완료이며 재개하지 않은 경우만 주 시간을 사용합니다. 실패한 GNU time에도 숫자가 남을 수 있습니다. 일부 단계 재개·LLM만 복구한 시간은 전체 시간으로 쓰지 마세요. `summary.resumed=false`라도 이전 점수를 가져온 새 LLM 실행은 전체 실측이 아닙니다.
+Runbook의 시간·순위 확인 Python을 실행하세요. 상태 `complete`, 종료 코드 0, 모든 단계가 새로 완료된 경우의 측정값을 사용하세요. 실패·부분 재개·LLM 복구 때 남은 타이머는 부분 기록으로 보존하세요. 기존 점수를 가져온 실행도 같은 기준을 적용하세요.
 
-주 시간에는 각 방법의 score·LLM 처리와 입출력·프로세스·묶음 내부 검증, **5번만 필요한 validation·보정**이 포함됩니다. 최초 다운로드·70B 기동·GPU 사전 시험·연결 점검·실측 후 replay/report는 제외합니다. 측정 중 추가 다운로드가 발생했다면 표시하세요.
+주 시간은 각 방법의 test 점수 생성·LLM 처리와 저장 및 구간 내부 검증을 포함합니다. 5번 preparation은 validation 점수 생성과 임계값 확정·저장을 포함합니다. 최초 다운로드·70B 기동·GPU 사전 시험·연결 점검·실측 후 replay와 report는 두 측정 범위 밖입니다. 측정 중 추가 다운로드가 발생했다면 표시하세요.
 
 보고서는 3 live + 2 replay가 정상이고 `missing_experiments=[1,2]`, `vs_join_full=null`이 정상입니다. 과거 1·2의 P/R은 보고된 값이 없어 별도로 추정·인용하지 않습니다. 전체 선택 ID가 없어 선택 일치도·동일 ID witness는 복원할 수 없다고 적으세요. 과거 외부 시간과 현재 범위·서버·장비·캐시 차이가 불명확하면 과거는 참고값, 동일 현재 환경의 3~5를 주 시간 비교로 사용합니다. Validation 양성 100% 보존을 test 무누락 보장으로 설명하지 마세요.
 
@@ -110,4 +111,4 @@ Runbook의 시간·순위 확인 Python을 실행하세요. 상태 `complete`, �
 
 ## 최종 보고
 
-실제 코드 커밋, 서버·장치와 과거 미확인 조건, 단계별 성공/실패와 오류, 3·4·5 품질·호출 수·전체 시간·5번 준비 비용, replay 두 조건의 추가 FN·절감, 네 null 요약, 최초·재개 로그별 LLM 응답 진단 건수를 표로 정리해주세요. 결과·로그 원본 경로와 검증된 지속 백업 경로·SHA 대조 결과, 재개 여부·시간 미측정 항목·남은 제한도 적어주세요. 실제로 실행하지 못한 작업은 완료로 표시하지 마세요.
+실제 코드 커밋, 서버·장치와 과거 미확인 조건, 구간별 완료 상태와 오류, 3·4·5번 품질·호출 수·test 시간, 5번 준비 시간·최초 사용 비용을 표로 정리해주세요. Replay 두 조건의 추가 FN·호출 절감, 네 null 요약, 최초·재개 로그별 LLM 응답 진단 건수도 기록해주세요. 결과·로그 원본 경로와 검증된 지속 백업 경로·SHA 대조 결과, 재개 여부와 미측정 항목을 적어주세요.

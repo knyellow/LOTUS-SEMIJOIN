@@ -152,7 +152,7 @@ For more, you can checkout the official [docs](https://lotus-ai.readthedocs.io/e
 
 ## BioDEX semi-join experiments (팀 프로젝트)
 
-기존 조기 종료 실행기에 E5·BioLORD의 라벨 정렬과 논문 단위 negative pruning을 연결합니다. 70B LLM은 기존 GPU 설정을 유지하고, 임베딩은 `EMBED_GPU_UUID`로 지정한 GPU 한 장에서 시험 후 실행합니다. 같은 초록 조각과 기존 본문 앞 8,000자를 사용합니다. 새 실측은 3→4→5 각 1회이며, 각 실험을 점수 생성부터 독립 측정하고 5번에는 validation·threshold 보정 시간도 포함합니다.
+기존 조기 종료 실행기에 E5·BioLORD의 라벨 정렬과 논문 단위 negative pruning을 연결합니다. 70B LLM은 기존 GPU 설정을 유지하고, 임베딩은 `EMBED_GPU_UUID`로 지정한 GPU 한 장에서 시험 후 실행합니다. 같은 초록 조각과 기존 본문 앞 8,000자를 사용합니다. 새 실측은 3→4→5 각 1회입니다. 각 실험의 test를 점수 생성부터 독립 측정하고, 5번은 validation·임계값 준비 시간도 따로 재서 최초 사용 비용을 함께 보고합니다.
 
 | 읽을 문서 | 확인할 내용 |
 |---|---|

@@ -224,17 +224,18 @@ declare -f check_embedding_context >> "$R/settings.sh"
 
 `cuda:0`은 선택한 물리 GPU 한 장만 보이는 **점수 생성 자식 프로세스의 번호**입니다. 70B 서버는 점수 생성 내내 기존 GPU에 올라 있으며, 점수 생성이 끝난 뒤 LLM 판정을 받습니다. UUID·가시성 오류나 CUDA 메모리 부족이 발생하면 실행을 중단합니다. `embedding_allocation.log`, `embedding_probe_gpu_*.log`와 남은 결과를 보관하고 사용자 결정을 확인한 뒤 새 `R`에서 GPU 조건을 다시 시험합니다. 본 실험은 GPU로만 실행합니다.
 
-## 실험별 전체 실행과 시간
+## 실험별 실행과 시간
 
-[run_semijoin_experiment.sh](run_semijoin_experiment.sh)가 아래 명령을 차례로 실행합니다. **기동된 70B 서버와 다운로드된 데이터·가중치 파일이 있는 조건**에서, 각 방법에 필요한 계산·프로세스 시작·입출력·묶음 내부 검증을 포함해 한 번의 외부 타이머로 측정합니다. 점수·단계 파일을 다른 실험에서 가져오지 않습니다.
+[run_semijoin_experiment.sh](run_semijoin_experiment.sh)가 아래 명령을 차례로 실행합니다. **70B 서버가 GPU에 올라 있고, 데이터·가중치를 받아 둔 상태**에서 각 구간의 계산·프로세스 시작·입출력·내부 검증을 외부 타이머로 잽니다. 각 실험은 자체 점수 파일을 사용합니다.
 
-| 실험 | 한 타이머에 포함되는 순서 |
+| 실험 | 구간별 작업 |
 |---|---|
 | 3 | E5 test 점수 생성 → 기존 조기 종료 LLM 평가 |
 | 4 | BioLORD test 점수 생성 → 기존 조기 종료 LLM 평가 |
-| 5 | BioLORD validation 점수 생성 → 두 threshold 보정 → **자체 BioLORD test 점수 생성** → conservative pruning·LLM 평가 |
+| 5 준비 | BioLORD validation 점수 생성 → 두 임계값 확정 |
+| 5 test | **새 BioLORD test 점수 생성** → conservative pruning·LLM 평가 → 결과 저장 |
 
-실행기는 Linux의 Bash·GNU `/usr/bin/time`·`setsid`를 사용합니다. 먼저 기존 출력 충돌을 검사하고 전용 workflow 폴더를 생성합니다. 70B 연결 점검과 GPU 할당 확인은 타이머 밖에서 하고, 측정 중 실패하면 뒤 단계를 실행하지 않습니다. 상태가 `complete`, 종료 코드가 0이며 모든 단계가 새로 완료된 경우에만 전체 시간을 사용합니다. 실행기는 `settings.sh`와 최초 장치 선택 기록도 대조합니다.
+실행기는 Linux의 Bash·GNU `/usr/bin/time`·`setsid`를 사용합니다. 먼저 기존 출력 충돌을 검사하고 전용 workflow 폴더를 생성합니다. 70B 연결 점검과 GPU 할당 확인은 타이머 밖에서 하고, 측정 중 실패하면 뒤 단계를 실행하지 않습니다. 상태가 `complete`, 종료 코드가 0이며 모든 단계가 새로 완료된 경우에만 측정값을 사용합니다. 실행기는 `settings.sh`와 최초 장치 선택 기록도 대조합니다.
 
 ### 실험 3 E5 정렬
 
@@ -261,7 +262,7 @@ bash run_semijoin_experiment.sh 5 "$R"
 cat "$R/experiment5_conservative_workflow/status.json"
 ```
 
-5번은 `validation_biolord.json` → `thresholds.json` → `test_biolord_exp5.json` → `experiment5_conservative/`를 독립 생성합니다. **4번 점수나 LLM 판정을 실행 입력으로 사용하지 않습니다.** 기존 초록·128토큰 조각·모델·정밀도·장치 정책을 그대로 사용합니다. Validation 전체의 임베딩과 파일 저장, 보정 명령의 시작부터 종료까지도 5번 전체 시간에 포함됩니다.
+5번은 `validation_biolord.json`과 `thresholds.json`을 먼저 생성한 뒤 test를 시작합니다. Test 구간은 자체 `test_biolord_exp5.json`을 만들어 고정한 보수적 임계값을 적용하고 `experiment5_conservative/`에 판정 결과를 저장합니다. 두 구간은 같은 초록·128토큰 조각·BioLORD 모델·정밀도·GPU 설정을 쓰며, 70B 서버는 두 구간 모두 GPU에 올라 있습니다. 5번의 준비 및 test 외부 시간을 각각 기록합니다.
 
 5번 live는 conservative 한 번입니다. 보조 retain_95의 실제 시간은 미측정이며 아래 replay로 품질·논리 호출 수만 확인합니다. 모두 pruning이면 `articles.json`·`summary.json`은 생성되지만 `progress.jsonl`은 없어도 정상입니다.
 
@@ -302,10 +303,11 @@ python semijoin_pruning.py report --scores "$R/test_biolord.json" \
   --run "$R/test_biolord_exp5.json" "$R/experiment5_conservative" \
   --replay "$R/experiment5_conservative_replay.json" \
   --replay "$R/experiment5_retain95_replay.json" \
+  --timing-root "$R" \
   --output "$R/comparison.json"
 ```
 
-위 예시의 보고서는 3 live·2 replay 행을 만들고, `missing_experiments=[1,2]`, `vs_join_full=null`을 표시합니다. 1·2번 보관본도 집계하려면 각 `summary_full.json`·`summary_early.json`을 `--baseline-summary`로 추가하고, 요약 파일 옆에 `join_full_join.csv`·`early_stop_join.csv`를 둡니다. 선택 CSV도 있으면 ID를 대조합니다. 논문 단위 TP·FP·FN·precision·recall·F1은 `results[].vs_labels`에서 읽습니다.
+위 예시의 보고서는 3 live·2 replay 행을 만들고, `missing_experiments=[1,2]`, `vs_join_full=null`을 표시합니다. **과거 1·2번 보관본을 추가하거나 중단 후 복구한 판정을 집계할 때는 `--timing-root "$R"`를 빼고 별도 출력 경로에 품질 보고서를 만듭니다.** 1·2번의 `summary_full.json`·`summary_early.json`을 `--baseline-summary`로 추가하고, 요약 파일 옆에 `join_full_join.csv`·`early_stop_join.csv`를 둡니다. 선택 CSV도 있으면 ID를 대조합니다. 논문 단위 TP·FP·FN·precision·recall·F1은 `results[].vs_labels`에서 읽습니다.
 
 **수락 라벨의 RP·P·R·F1@5·10·20**은 `results[].panel_label_topk`에 있습니다. 예를 들어 `panel_label_topk["5"].f1`은 라벨 F1@5입니다. 기존 `panel_label_rank_precision`에서도 같은 RP 값을 읽을 수 있습니다.
 
@@ -317,7 +319,14 @@ python semijoin_pruning.py report --scores "$R/test_biolord.json" \
 
 ## 시간과 순위 확인
 
-주 시간은 **`실험명_workflow/total_wall_s.txt`**입니다. 각 단계의 `*_wall_s.txt`는 보조 정보입니다. 이들을 다시 더해 주 시간을 만들거나, validation·보정이 빠진 내부 추정 시간을 5번 전체 시간으로 사용하지 않습니다.
+주 비교는 **test 처리 시간 `test_wall_s`**입니다. 보정이 처음 필요한 경우를 보여주기 위해 5번의 **준비 시간 `preparation_wall_s`**와 **최초 사용 비용 `first_use_wall_s`**도 따로 보고합니다. `total_wall_s`는 `first_use_wall_s`와 같습니다. Replay 시간 필드는 모두 `null`입니다.
+
+| 실험 | Test 처리 시간 원본 | 임계값 준비 시간 원본 |
+|---|---|---|
+| 3·4 | `experiment3_workflow/total_wall_s.txt`, `experiment4_workflow/total_wall_s.txt` | 별도 준비 없음 (`0`) |
+| 5 | `experiment5_conservative_workflow/test_wall_s.txt` | `experiment5_conservative_workflow/preparation_wall_s.txt` |
+
+최초 사용 비용은 **두 외부 구간 타이머의 합**입니다. Score·calibrate·run별 내부 단계 타이머는 상세 분석에 사용합니다.
 
 ```bash
 python - <<'PY'
@@ -338,28 +347,34 @@ for number, name, stages in zip([3, 4, 5], names, phases):
     status = read(workflow / 'status.json') if (workflow / 'status.json').exists() else {}
     summary_path = root / name / 'summary.json'
     if status.get('status') != 'complete' or status.get('exit_code') != 0 or not summary_path.exists():
-        print(name, 'overall wall: unavailable (failed, interrupted, or no completed workflow)')
+        print(name, 'timing unavailable (failed, interrupted, or no completed workflow)')
         continue
     summary = read(summary_path)
     if summary['resumed']:
-        print(name, 'overall wall: unavailable (resumed)')
+        print(name, 'timing unavailable (resumed)')
         continue
     assert status['experiment'] == number
     try:
-        total = float((workflow / 'total_wall_s.txt').read_text().strip())
+        test_timer = 'test_wall_s.txt' if number == 5 else 'total_wall_s.txt'
+        test_seconds = float((workflow / test_timer).read_text())
+        preparation_seconds = float((workflow / 'preparation_wall_s.txt').read_text()) if number == 5 else 0.0
         stage_times = {p: float((root / f'{p}_wall_s.txt').read_text().strip()) for p in stages}
     except (OSError, ValueError):
-        print(name, 'overall wall: unavailable (missing or invalid timer)')
+        print(name, 'timing unavailable (missing or invalid timer)')
         continue
-    assert all(math.isfinite(t) and t >= 0 for t in [total, *stage_times.values()])
-    assert total + 0.1 >= sum(stage_times.values()), 'Outer timer may have been overwritten'
+    assert all(math.isfinite(t) and t >= 0 for t in [test_seconds, preparation_seconds, *stage_times.values()])
+    test_stages = stages[2:] if number == 5 else stages
+    assert test_seconds + 0.1 >= sum(stage_times[p] for p in test_stages)
+    if number == 5:
+        assert preparation_seconds + 0.1 >= sum(stage_times[p] for p in stages[:2])
     assert stage_times[name] + 0.1 >= summary['invocation_time_s']
     rows = read(root / name / 'articles.json')
     assert [r['_qid'] for r in rows if r['gold_positive']] == [29, 119, 134, 143, 148, 153, 158, 167, 198, 223]
     ranks = [r['first_gold_witness_rank'] for r in rows if r['gold_positive']]
     print(name, 'calls', summary['lm_calls'], 'F1', summary['f1'], 'recall', summary['recall'])
     print('mean first gold witness rank', sum(ranks) / len(ranks) if ranks else None)
-    print('overall wall seconds', total, 'stage wall seconds', stage_times)
+    print('test seconds', test_seconds, 'preparation seconds', preparation_seconds,
+          'first-use seconds', round(preparation_seconds + test_seconds, 2), 'stage seconds', stage_times)
     completed.append(name)
 if completed == names:
     ms = [read(root / name / 'manifest.json') for name in names]
@@ -387,7 +402,7 @@ else:
 PY
 ```
 
-5번 주 시간에는 validation 전체 임베딩·threshold 보정·자체 test 점수 생성·LLM 평가가 모두 포함됩니다. 전체 묶음에는 내부 검증·프로세스·입출력 비용도 있어 단계 시간의 합과 정확히 같지는 않습니다. Test-only 시간이나 사전 보정 비용을 제외한 반복 운영 비용을 보조 분석한다면 이름과 제외 범위를 별도로 명시합니다.
+5번 test 시간은 준비된 임계값을 사용하는 조건에서 새 test 임베딩과 LLM 평가·저장까지 직접 잰 값입니다. 최초 사용 비용에는 validation 전체의 임베딩·보정·저장도 포함됩니다. 과거에 준비와 test를 한 번에 잰 5번 기록은 당시 범위의 전체 시간으로만 표시합니다.
 
 최초 파일 다운로드·70B 서버 기동·GPU 시험·사전 연결 점검·실측 후 replay와 공통 보고서는 주 시간 밖입니다. 모든 방법에 같은 준비·cache 조건을 적용합니다. 측정 중 실제 추가 다운로드가 발생했다면 해당 시간에 포함됐다고 표시합니다. 과거 1·2번의 외부 시간은 그대로 인용하되, 장비·가중치·서버·cache 동일성을 확인하지 못하면 참고값으로 두고 현재 3~5번을 주 시간 비교로 사용합니다.
 
@@ -397,7 +412,7 @@ PY
 
 실행기에 HUP·INT·TERM이 전달되면 해당 측정 작업 그룹에도 종료를 전달하고 실패 상태를 기록합니다. 공유 70B 서버는 종료 대상이 아닙니다. SIGKILL·노드 종료는 상태를 기록할 수 없어 `running`이 남을 수 있으며 성공으로 해석하지 않습니다. 다시 제출하기 전에 기존 작업이 종료됐는지 확인합니다.
 
-완료되지 않은 **LLM 평가만 복구**할 때는 기존 환경과 인증을 활성화하고 `source /실제/기존/R/settings.sh`, `cd "$BENCHMARK_DIR"` 후 아래와 같이 실행합니다. 이 작업은 workflow를 complete로 바꾸지 않으며 전체 시간은 미측정으로 남습니다.
+완료되지 않은 **LLM 평가만 복구**할 때는 기존 환경과 인증을 활성화하고 `source /실제/기존/R/settings.sh`, `cd "$BENCHMARK_DIR"` 후 아래와 같이 실행합니다. Workflow는 기존 중단 상태를 유지하고 구간 시간은 미측정으로 둡니다. 복구한 판정의 공통 보고서는 `--timing-root` 없이 별도 품질 파일로 생성합니다.
 
 ```bash
 preflight experiment3_resume1
@@ -411,4 +426,4 @@ fresh "$R/experiment3_resume1_wall_s.txt" "$R/experiment3_resume1.log"
 
 ## 결과 백업
 
-예약 종료 전에 **이번 `R` 전체**를 지속 저장소에 보관하고 파일 목록·크기·SHA-256으로 일치를 확인합니다. 네 점수 JSON, threshold, live 세 폴더, replay 두 파일, comparison, 단계 타이머/로그, 각 workflow의 `status.json`·`total_wall_s.txt`·`execution.log`, 장치 선택·시험·환경·서버 기록을 모두 포함합니다. 인증 정보와 모델 가중치 파일 자체는 결과 백업에 넣지 않습니다.
+예약 종료 전에 **이번 `R` 전체**를 지속 저장소에 보관하고 파일 목록·크기·SHA-256으로 일치를 확인합니다. 네 점수 JSON, 임계값, live 세 폴더, replay 두 파일, comparison, 단계 타이머·로그와 각 workflow의 상태·타이머·로그를 포함합니다. 5번 workflow의 `preparation_wall_s.txt`·`preparation.log`와 `test_wall_s.txt`·`execution.log`, 장치 선택·시험·환경·서버 기록도 확인합니다. 인증 정보와 모델 가중치 파일 자체는 결과 백업에 넣지 않습니다.
