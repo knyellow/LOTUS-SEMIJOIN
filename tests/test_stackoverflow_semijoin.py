@@ -140,6 +140,14 @@ class TestStackOverflowSemiJoin(unittest.TestCase):
                 (root / name).write_text(seconds + "\n", encoding="utf-8")
             report_args = SimpleNamespace(scores=runs[0][0], runs=runs, baseline_summary=paths,
                                           replay=[replay], output=report, timing_root=root)
+            completed = root / "completed_experiments.log"
+            completed.write_text("experiment1 completed\nexperiment2 completed\nexperiment3 completed\n",
+                                 encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "requires experiment 5 completion"):
+                proxy.report(report_args, benchmark=adapter, scoring=self.scoring)
+            self.assertFalse(report.exists())
+            with completed.open("a", encoding="utf-8") as stream:
+                stream.write("experiment5 completed\n")
             proxy.report(report_args, benchmark=adapter, scoring=self.scoring)
             report_args.runs = runs[:1]
             report_args.output = root / "missing-live-5.json"

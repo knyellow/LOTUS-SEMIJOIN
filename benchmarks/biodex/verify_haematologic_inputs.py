@@ -1,4 +1,4 @@
-"""Check the blood-panel suite against the input fingerprints from the liver run."""
+"""Verify the two BioDEX panels against the input fingerprints from the liver run."""
 
 import json
 import sys
@@ -7,11 +7,11 @@ from pathlib import Path
 
 if __package__:
     from .prepare_pinned_cache import MODEL_REVISIONS
-    from .semijoin_baseline import HAEMATOLOGIC_REACTIONS, TRUNCATION_LIMIT, load_articles
+    from .semijoin_baseline import REACTION_SETS, TRUNCATION_LIMIT, load_articles
     from .semijoin_pruning import MODELS, article_digest, digest, tokenizer_digest
 else:
     from prepare_pinned_cache import MODEL_REVISIONS
-    from semijoin_baseline import HAEMATOLOGIC_REACTIONS, TRUNCATION_LIMIT, load_articles
+    from semijoin_baseline import REACTION_SETS, TRUNCATION_LIMIT, load_articles
     from semijoin_pruning import MODELS, article_digest, digest, tokenizer_digest
 
 # (article count, panel positives, input SHA-256, abstract chunks SHA-256)
@@ -31,6 +31,10 @@ GOLD_MATCHES_SHA256 = {
     "test": "56e797510c183d6922f2c6ed7c253418de66bddfe45c9d100bd9f8c7af4e336e",
     "validation": "b16972d3f25ceda736c0abe737aef280b21003fe0f4ff38e68309c9d8453d3c8",
 }
+LIVER_GOLD = {
+    "test": (10, "cc5e7f51e8ec1590d88c7a9aafe6ca684dbd441fe81e02e74772f275a6378f92"),
+    "validation": (136, "bbcccd69f3ddb6ca1f412b10c634470a173cb198277c167a48b273a5e873a75d"),
+}
 TOKENIZER_HASHES = {
     "e5": "bf2934a945959f568c972034f8b148a77f5b2e471a4596dea0a7dc503ee09436",
     "biolord": "67e0897e97d15262f93759815652c4cbfdfbee2abefcc4731734f34261785833",
@@ -48,22 +52,25 @@ PACKAGE_VERSIONS = {
 }
 
 
-def verify_scores(scores: dict, model: str, split: str, device: str = "cpu") -> None:
+def verify_scores(scores: dict, model: str, split: str, device: str = "cpu", *, panel="haematologic") -> None:
     count, positives, input_hash, chunks_hash = SPLITS[split]
+    gold_hash = GOLD_MATCHES_SHA256[split]
+    if panel == "liver":
+        positives, gold_hash = LIVER_GOLD[split]
     rows, scorer = scores["articles"], scores["scorer"]
     tokenizers = scorer["chunking"]["tokenizers"]
     if (
-        scores["reactions"] != HAEMATOLOGIC_REACTIONS
+        scores["reactions"] != REACTION_SETS[panel]
         or scores["embedding_device"] != device
         or len(rows) != count
         or sum(bool(row["gold_matches"]) for row in rows) != positives
-        or digest([row["gold_matches"] for row in rows]) != GOLD_MATCHES_SHA256[split]
+        or digest([row["gold_matches"] for row in rows]) != gold_hash
         or scores["input_sha256"] != input_hash
         or scores["chunks_sha256"] != chunks_hash
         or scorer["revision"] != MODEL_REVISIONS[model]
         or {name: info["sha256"] for name, info in tokenizers.items()} != TOKENIZER_HASHES
     ):
-        raise ValueError(f"Unexpected blood-panel input, scorer or device for {model} {split}.")
+        raise ValueError(f"Unexpected {panel} input, scorer or device for {model} {split}.")
 
 
 def verify_environment() -> None:
@@ -91,7 +98,7 @@ def main() -> None:
     for split, (count, positives, input_hash, _) in SPLITS.items():
         articles = load_articles(250 if split == "test" else None, split=split, include_abstract=True)
         n_positive = sum(
-            bool(set(labels).intersection(HAEMATOLOGIC_REACTIONS)) for labels in articles["reactions_list"]
+            bool(set(labels).intersection(REACTION_SETS["haematologic"])) for labels in articles["reactions_list"]
         )
         actual = (len(articles), n_positive, article_digest(articles))
         if actual != (count, positives, input_hash):

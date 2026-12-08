@@ -22,8 +22,9 @@ prepare_server() {
           --no-jinja --chat-template llama3 --log-timestamps --log-prefix)
   printf '%q ' "${server[@]}" > "$R/server_command.txt"
   printf '\n' >> "$R/server_command.txt"
+  printf '%s\n' "${LLM_GPU_UUIDS:-${CUDA_VISIBLE_DEVICES-<unset>}}" > "$R/server_cuda_visibility.txt"
   export LLM_SERVER_ID
-  LLM_SERVER_ID="$(cat "$R/server-files.sha256" "$R/server_command.txt" | sha256sum | cut -d' ' -f1)"
+  LLM_SERVER_ID="$(cat "$R/server-files.sha256" "$R/server_command.txt" "$R/server_cuda_visibility.txt" | sha256sum | cut -d' ' -f1)"
 }
 
 preflight() {
@@ -85,6 +86,10 @@ verify_server_gpus() {
       return 1
     fi
   done < "$devices"
+  if [ -n "${LLM_GPU_UUIDS:-}" ] && ! cmp -s "$devices" <(tr ',' '\n' <<< "$LLM_GPU_UUIDS" | sort); then
+    echo 'The running 70B server does not use the approved four GPU UUIDs.' >&2
+    return 1
+  fi
   if [ "$name" != experiment1 ] && ! cmp -s "$R/experiment1_gpu_uuids.txt" "$devices"; then
     echo 'GPU allocation changed between experiments.' >&2
     return 1
@@ -100,8 +105,9 @@ start_server() {
   fi
   launching=true
   (
-    # Keep scheduler GPU visibility and use only the recorded llama.cpp options.
+    # Narrow only the server child when the launcher receives four approved GPU UUIDs.
     for variable in ${!LLAMA_ARG_*}; do unset "$variable"; done
+    if [ -n "${LLM_GPU_UUIDS:-}" ]; then export CUDA_VISIBLE_DEVICES="$LLM_GPU_UUIDS"; fi
     exec "${server[@]}"
   ) > "$R/${name}_server.log" 2>&1 &
   server_pid=$!
@@ -113,7 +119,8 @@ start_server() {
     listeners="$(ss -H -ltnp 'sport = :8080')"
     if [[ "$listeners" == *"pid=$server_pid,"* ]] && curl -fsS --max-time 5 \
       http://127.0.0.1:8080/health > "$R/${name}_health.json" 2>/dev/null; then
-      verify_server_gpus "$name"
+      verify_server_gpus "$name" || return 1
+      bind_embedding_server "$server_pid" "${name}_server_bound"
       return $?
     fi
     sleep 2

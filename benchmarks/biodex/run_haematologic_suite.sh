@@ -47,7 +47,7 @@ python -m pip freeze > "$R/python_packages.txt"
 python --version > "$R/python_version.txt"
 source "$BENCHMARK_DIR/../semijoin_server.sh"
 source "$BENCHMARK_DIR/../semijoin_embedding.sh"
-prepare_embedding_gpu
+prepare_embedding_gpu managed
 prepare_server "$llama_server" "$gguf"
 env CUDA_VISIBLE_DEVICES='' python verify_haematologic_inputs.py > "$R/inputs.jsonl" 2> "$R/preparation.log"
 
@@ -57,7 +57,7 @@ env CUDA_VISIBLE_DEVICES='' python verify_haematologic_inputs.py > "$R/inputs.js
       SERVER_CACHE_POLICY LLM_SERVER_ID HF_HUB_OFFLINE HF_DATASETS_OFFLINE NO_PROXY no_proxy; do
     printf 'export %s=%q\n' "$key" "${!key}"
   done
-  declare -f fresh preflight check_embedding_context
+  declare -f fresh preflight
 } > "$R/settings.sh"
 baseline_subdir=llama3.1-70b/haematologic/n=250
 for experiment in 1 2 3 4 5; do
@@ -65,7 +65,9 @@ for experiment in 1 2 3 4 5; do
   start_server "$name"
   if [ "$experiment" = 1 ]; then
     probe_embedding_gpu e5
+    check_embedding_server embedding_probe_gpu_e5_end
     probe_embedding_gpu biolord
+    check_embedding_server embedding_probe_gpu_biolord_end
   fi
   if [ "$experiment" -le 2 ]; then
     preflight "$name"
@@ -80,6 +82,7 @@ for experiment in 1 2 3 4 5; do
     run_log="$R/${name}_launcher.log"
   fi
   run_job "$run_log" "${command[@]}"
+  check_embedding_server "${name}_before_shutdown"
   stop_server
   if [ "$experiment" -le 2 ]; then test -s "$R/$name/$baseline_subdir/summary_$mode.json"; fi
   printf '%s completed\n' "$name" | tee -a "$R/completed_experiments.log"

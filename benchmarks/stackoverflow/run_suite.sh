@@ -33,7 +33,7 @@ export STACK_INPUT="$R/input/input.json"
 
 source ./semijoin_server.sh
 source ./semijoin_embedding.sh
-prepare_embedding_gpu
+prepare_embedding_gpu managed
 prepare_server "$llama_server" "$gguf"
 python -m pip freeze > "$R/python_packages.txt"
 python --version > "$R/python_version.txt"
@@ -49,6 +49,7 @@ score() {
   /usr/bin/time -f '%e' -o "$R/${output}_wall_s.txt" \
     env CUDA_VISIBLE_DEVICES="$EMBED_GPU_UUID" python -m stackoverflow.semijoin score \
     --split "$split" --model e5 --device "$EMBED_DEVICE" "${limit[@]}" --output "$R/$output.json" > "$R/$output.log" 2>&1
+  check_embedding_server "${output}_end"
   stack_cli verify-scores "$R/$output.json" "$split" "$EMBED_DEVICE"
 }
 prepare_pruning() {
@@ -70,19 +71,22 @@ workflow() {
     python -m stackoverflow.semijoin run "$R/$test_scores.json" --experiment "$number" \
     "${policy[@]}" --output-dir "$R/experiment$number" > "$R/experiment${number}_llm.log" 2>&1
 }
-export -f stack_cli score prepare_pruning workflow
+export -f stack_cli score prepare_pruning workflow check_embedding_server embedding_server_gpus
 
 baseline_subdir=llama3.1-70b/stackoverflow/tag/n=250
 for experiment in 1 2 3 5; do
   name="experiment$experiment"
   start_server "$name"
   preflight "$name"
-  if [ "$experiment" = 1 ]; then probe_embedding_gpu e5; fi
+  if [ "$experiment" = 1 ]; then probe_embedding_gpu e5 stackoverflow; fi
   check_embedding_context
+  check_embedding_server "${name}_before_start"
   timer="$R/${name}_total_wall_s.txt"
   if [ "$experiment" = 5 ]; then
     run_job "$R/${name}_prepare.log" \
       /usr/bin/time -f '%e' -o "$R/${name}_preparation_wall_s.txt" bash -euo pipefail -c 'prepare_pruning'
+    check_embedding_context
+    check_embedding_server "${name}_after_preparation"
     timer="$R/${name}_test_wall_s.txt"
   fi
   if [ "$experiment" -le 2 ]; then
@@ -97,6 +101,7 @@ for experiment in 1 2 3 5; do
     test -s "$R/$name/summary.json"
     test -s "$R/$name/articles.json"
   fi
+  check_embedding_server "${name}_before_shutdown"
   stop_server
   printf '%s completed\n' "$name" | tee -a "$R/completed_experiments.log"
 done

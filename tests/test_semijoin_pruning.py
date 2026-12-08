@@ -173,6 +173,9 @@ class TestSemijoinPruning(unittest.TestCase):
                     path = root / name
                     path.parent.mkdir(parents=True, exist_ok=True)
                     path.write_text(seconds + "\n", encoding="utf-8")
+                (root / "completed_experiments.log").write_text(
+                    "experiment1 completed\nexperiment2 completed\n", encoding="utf-8"
+                )
                 args.timing_root = root
                 before = {path: path.read_bytes() for path in root.rglob("*") if path.is_file()}
                 # Workstation environment defaults must not replace stored experiment conditions.
@@ -249,6 +252,10 @@ class TestSemijoinPruning(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "completed workflow"):
                     pruning.report(args)
             self.assertFalse(args.output.exists())
+            pruning.save_json(workflow / "status.json", {"experiment": 5, "status": "complete", "exit_code": 0})
+            row = {"experiment": 5, "mode": "live", "source": str(root / "experiment5_conservative")}
+            with self.assertRaisesRegex(ValueError, "requires experiment 5 completion"):
+                pruning.add_wall_times([row], root, panel="haematologic")
 
     def test_panel_topk_averages_per_document_scores_and_uses_fixed_precision_denominator(self):
         gold = {0: {1, 7}, 1: {3}}
@@ -1083,7 +1090,9 @@ class TestSemijoinExperimentRunner(unittest.TestCase):
         (self.root / "code_commit.txt").write_bytes(commit)
         (self.root / "settings.sh").write_text(
             'fresh() { for path do test ! -e "$path" || return 1; done; }\n'
-            'preflight() { :; }\ncheck_embedding_context() { :; }\n', encoding="utf-8"
+            'preflight() { :; }\ncheck_embedding_context() { :; }\n'
+            'check_embedding_server() { if [[ "$1" == "${FAIL_SERVER_CHECK:-}" ]]; then return 24; fi; }\n',
+            encoding="utf-8",
         )
         python = self.root / "python"
         python.write_text("""#!/usr/bin/env python3
@@ -1204,6 +1213,16 @@ else:
         for args in [(), ("--timed",)]:
             self.assertNotEqual(self.launch(5, *args).returncode, 0)
             self.assertEqual({path: path.read_bytes() for path in self.root.rglob("*") if path.is_file()}, before)
+
+    def test_stops_before_test_if_70b_disappears_after_preparation(self):
+        result = self.launch(5, FAIL_SERVER_CHECK="experiment5_conservative_after_preparation")
+        self.assertEqual(result.returncode, 24, result.stderr)
+        workflow = self.root / "experiment5_conservative_workflow"
+        self.assertEqual(pruning.read_json(workflow / "status.json"),
+                         {"experiment": 5, "status": "failed", "exit_code": 24})
+        self.assertEqual([call[0] for call in self.calls()], ["score", "calibrate"])
+        self.assertTrue((workflow / "preparation_wall_s.txt").is_file())
+        self.assertFalse((workflow / "test_wall_s.txt").exists())
 
     def test_term_to_launcher_records_failed_workflow(self):
         trace = self.root / "calls.jsonl"

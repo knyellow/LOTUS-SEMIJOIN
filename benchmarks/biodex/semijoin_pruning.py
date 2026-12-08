@@ -744,7 +744,7 @@ def panel_topk_metrics(
     return topk
 
 
-def add_wall_times(results: list[dict], root: Path, *, stack_overflow: bool = False) -> None:
+def add_wall_times(results: list[dict], root: Path, *, panel: str) -> None:
     """Read fresh live phase measurements; replay has no measured execution time."""
     def seconds(path: Path) -> float:
         try:
@@ -756,6 +756,9 @@ def add_wall_times(results: list[dict], root: Path, *, stack_overflow: bool = Fa
         return value
 
     root = root.resolve()
+    completion_log = root / "completed_experiments.log"
+    completed = set(completion_log.read_text(encoding="utf-8").splitlines()) if completion_log.is_file() else set()
+    stack_overflow = panel == "stackoverflow"
     seen = set()
     for row in results:
         preparation = test = first_use = None
@@ -788,6 +791,8 @@ def add_wall_times(results: list[dict], root: Path, *, stack_overflow: bool = Fa
                     status.get("experiment"), status.get("status"), status.get("exit_code")
                 ) != (number, "complete", 0):
                     raise ValueError(f"Timing requires a completed workflow: {status_path}")
+            if (stack_overflow or panel == "haematologic" or number <= 2) and f"experiment{number} completed" not in completed:
+                raise ValueError(f"Timing requires experiment {number} completion in {completion_log}")
             first_use = round(preparation + test, 2)
         row.update(preparation_wall_s=preparation, test_wall_s=test,
                    first_use_wall_s=first_use, total_wall_s=first_use)
@@ -971,7 +976,7 @@ def report(args, *, benchmark=None, scoring=BIODEX_SCORING) -> None:
     if timing_root is not None:
         if any(summary.get("resumed") for _, _, summary, _, _ in live):
             raise ValueError("Resumed runs have no fresh wall time; omit --timing-root.")
-        add_wall_times(results, timing_root, stack_overflow=benchmark is not None)
+        add_wall_times(results, timing_root, panel=panel)
         timing_note = ("Compare fresh live test_wall_s values. For experiment 5, first_use_wall_s "
                        "(also total_wall_s) adds the separately measured preparation and test durations.")
     save_json(args.output, {

@@ -16,6 +16,7 @@ case "$phase" in
 esac
 study_dir="$(cd "${2:?STUDY_DIR is required}" && pwd -P)"
 script="$(cd "$(dirname "$0")" && pwd -P)/$(basename "$0")"
+source "$(dirname "$script")/../semijoin_embedding.sh"
 source "$study_dir/settings.sh"
 if [[ "${EMBED_DEVICE:-}" != cuda:0 || -z "${EMBED_GPU_UUID:-}" ]]; then
   echo 'Live experiments require EMBED_DEVICE=cuda:0 and an assigned EMBED_GPU_UUID.' >&2
@@ -82,8 +83,9 @@ choice = json.loads((Path(os.environ['R']) / 'embedding-choice.json').read_text(
 for key in ('EMBED_DEVICE', 'EMBED_GPU_UUID', 'EMBED_HOST', 'EMBED_ORIGINAL_VISIBILITY'):
     assert choice[key] == os.environ[key], key
 PY
-  preflight "$name"
   check_embedding_context
+  check_embedding_server "${name}_before_start"
+  preflight "$name"
   run_timed_phase() {
     local child_phase="$1" timer="$2" log="$3"
     starting_timer=true
@@ -99,10 +101,13 @@ PY
   test_timer=total_wall_s.txt
   if [ "$experiment" = 5 ]; then
     run_timed_phase --prepare preparation_wall_s.txt preparation.log
+    check_embedding_context
+    check_embedding_server "${name}_after_preparation"
     test_timer=test_wall_s.txt
   fi
   printf '{"experiment":%s,"status":"running"}\n' "$experiment" > "$workflow/status.json"
   run_timed_phase --timed "$test_timer" execution.log
+  check_embedding_server "${name}_after_test"
   completed=true
   exit 0
 fi
@@ -117,23 +122,17 @@ score() {
     env CUDA_VISIBLE_DEVICES="$EMBED_GPU_UUID" python semijoin_pruning.py score \
     --model "$model" --split "$split" "${limit[@]}" --device "$EMBED_DEVICE" \
     --output "$R/$output.json" > "$R/${timing}.log" 2>&1
+  check_embedding_server "${timing}_end"
   python - "$R/$output.json" "$model" "$split" <<'PY'
 import os, sys
 from pathlib import Path
-from semijoin_baseline import LIVER_REACTIONS
 from semijoin_pruning import MODELS, load_scores
+from verify_haematologic_inputs import verify_scores
 scores = load_scores(Path(sys.argv[1]))
 assert scores['scorer']['model'] == MODELS[sys.argv[2]]
 assert scores['split'] == sys.argv[3]
 assert scores['embedding_device'] == os.environ['EMBED_DEVICE']
-if os.environ['REACTION_SET'] == 'haematologic':
-    from verify_haematologic_inputs import verify_scores
-    verify_scores(scores, sys.argv[2], sys.argv[3], os.environ['EMBED_DEVICE'])
-else:
-    assert scores['reactions'] == LIVER_REACTIONS
-    if sys.argv[3] == 'test':
-        assert len(scores['articles']) == int(os.environ['N_ARTICLES'])
-        assert [r['_qid'] for r in scores['articles'] if r['gold_matches']] == [29, 119, 134, 143, 148, 153, 158, 167, 198, 223]
+verify_scores(scores, sys.argv[2], sys.argv[3], os.environ['EMBED_DEVICE'], panel=os.environ['REACTION_SET'])
 print('Score input/panel/device checks passed:', sys.argv[1])
 PY
 }

@@ -33,9 +33,11 @@ Validation에서 잘린 5개도 양쪽 입력 범위는 같습니다. Test에 `m
 
 간 패널 실측과 같은 **Llama 3.1 70B Instruct Q4_K_M**, llama.cpp b13004, V100-SXM2 16GB 4장, 8개 슬롯, 65,536 전체 context를 사용합니다. LLM temperature 0, 최대 출력 256토큰, 배치·조기 종료 워커 8, 단일 shard, Full Join 10질문 청크를 유지합니다. 실험 3·5의 E5는 기존 revision·tokenizer를 사용해 `EMBED_GPU_UUID`로 고정한 GPU 한 장에서 계산합니다. 기존 1·2번과 같이 baseline 실행기의 CPU E5 초기화 비용도 외부 시간에 포함됩니다. 전체 [환경 목록](../biodex/HAEMATOLOGIC_RUNBOOK.ko.md#실행-전-확인)에 맞춘 가상환경에서 저장소를 editable로 설치하고 E5를 캐시에 준비합니다. Stack Overflow 점수는 E5 캐시만 사용합니다.
 
-실험에 사용할 커밋을 깨끗한 별도 체크아웃에 둡니다. 두 벤치마크가 같은 로컬 포트와 GPU를 사용하므로 전용 노드에서 순차 실행합니다. 실측 도중에는 같은 체크아웃의 editable 설치를 유지합니다.
+실험에 사용할 커밋을 깨끗한 별도 체크아웃에 둡니다. 동일 노드에서는 혈액 패널이 완료되고 포트 8080과 GPU가 비어 있을 때 시작합니다. 다른 팀 서비스가 아직 사용 중이면 관리자가 자원을 반환할 때까지 기다리거나 승인된 별도 작업을 사용합니다. 실측 도중에는 같은 체크아웃의 editable 설치를 유지합니다.
 
-첫 70B 서버가 GPU에 올라가면 본 타이머 밖에서 E5를 선택한 GPU에서 시험합니다. 같은 작업에 배정된 카드라면 70B가 사용하는 카드도 시험할 수 있습니다. 70B 서버는 본 점수 생성 중에도 기존 GPU에 올라 있고, 점수 생성이 끝난 뒤 LLM 판정을 받습니다. GPU 시험 실패나 실행 중 OOM이 발생하면 해당 실행을 중단하고 로그를 보존합니다. 실행 조건 변경이나 재실행은 사용자 결정을 받은 뒤 진행합니다.
+전체 작업에 GPU가 4장보다 많이 보이면 **기존 70B에 승인된 4장의 전체 UUID를 쉼표로 연결해 `LLM_GPU_UUIDS`에 지정합니다.** 런처는 이 목록을 70B 자식 프로세스에만 적용합니다. 상위 작업의 `CUDA_VISIBLE_DEVICES`를 유지하고, 임베딩은 별도 할당 카드나 70B가 사용하는 카드 중 하나를 `EMBED_GPU_UUID`로 지정합니다. 상위 작업에 4장만 보이고 기존 서버가 그 4장을 사용한다면 별도 70B 마스크 없이 실행할 수 있습니다.
+
+첫 70B 서버가 GPU에 올라가면 본 타이머 밖에서 고정 태그와 최대 배치의 본문으로 E5 임베딩을 시험합니다. 구간 전환과 점수 생성 직후에는 같은 로컬 PID·리스너·GPU를 대조합니다. 시험 실패·OOM·서버 종료·할당 변경이 감지되면 후속 실험을 중단합니다. 부분 결과와 로그를 먼저 보존하고, GPU 설정 변경·재실행 전 사용자 결정을 받습니다.
 
 ```bash
 python -m pip install --no-deps -e .
@@ -56,11 +58,13 @@ python benchmarks/stackoverflow/prepare.py /path/to/stack-source /path/to/input-
   --download --check-reference
 
 export EMBED_GPU_UUID='GPU-...'  # 작업에 배정된 실제 전체 UUID
+# 작업에 GPU가 5장 이상 보이면 아래 줄도 승인된 실제 UUID 4장으로 설정합니다.
+# export LLM_GPU_UUIDS='GPU-...,GPU-...,GPU-...,GPU-...'
 bash benchmarks/stackoverflow/run_suite.sh \
   /path/to/new-stack-results /path/to/llama-server /path/to/model.gguf /path/to/stack-source
 ```
 
-실험마다 70B 서버와 Python 프로세스를 새로 시작합니다. 2번은 1번의 체크포인트를 읽지 않고, 5번은 3번의 E5 test 점수를 읽지 않습니다. **1·2·3·5번은 test 처리 시간으로 비교합니다.** 5번은 같은 E5·GPU로 validation을 준비하고 임계값을 확정한 후 별도 타이머로 test를 수행합니다. 5번의 70B는 두 구간 동안 GPU에 유지합니다. 5번은 준비 시간과 두 구간의 합인 최초 사용 비용도 함께 보고합니다. 3·5번은 점수 파일과 입력·정답을 대조하는 시간도 각 구간에 포함합니다. 서버 기동·상태 확인, 다운로드·실행 전 원자료 감사, 사후 집계는 시간 밖입니다. 같은 서버의 OS 파일 캐시와 부하 변동은 남습니다. 기존 간 패널은 3→4→5→1→2를 한 서버 프로세스로 진행했으므로, 두 벤치마크의 절대 시간 차이는 참고값으로 다룹니다.
+실험마다 70B 서버와 Python 프로세스를 새로 시작합니다. 2번은 1번의 체크포인트를 읽지 않고, 5번은 3번의 E5 test 점수를 읽지 않습니다. **1·2·3·5번은 test 처리 시간으로 비교합니다.** 5번은 같은 E5·GPU로 validation을 준비하고 임계값을 확정한 후 별도 타이머로 test를 수행합니다. 70B는 두 구간 동안 GPU에 유지합니다. 준비 시간과 두 구간의 합인 최초 사용 비용도 함께 보고합니다. 3·5번의 외부 시간에는 점수 파일·입력·정답 대조와 각 점수 생성 직후의 70B 상태 확인이 포함됩니다. 서버 기동과 구간 전환·종료 확인, 다운로드·실행 전 원자료 감사, 사후 집계는 시간 밖입니다. 같은 서버의 OS 파일 캐시와 부하 변동은 남습니다. 기존 간 패널은 3→4→5→1→2를 한 서버 프로세스로 진행했으므로, 두 벤치마크의 절대 시간 차이는 참고값으로 다룹니다.
 
 ## GPU 임베딩 시간 별도 측정
 
@@ -113,6 +117,7 @@ CPU 본 실험과 GPU 보조 폴더에서 이름이 같은 `test_e5_wall_s.txt`,
 ## 결과 확인과 백업
 
 - `completed_experiments.log`에 1·2·3·5번이 순서대로 있고, `comparison.json`의 `missing_experiments`가 빈 배열인지 확인합니다. `not_applicable_experiments=[4]`이며 두 replay의 시간 필드는 모두 `null`입니다.
+- `embedding-choice.json`의 전체 GPU 할당과 임베딩 UUID, `server_cuda_visibility.txt`의 70B 마스크, `*_llm_gpu_processes.csv`의 구간별 GPU 기록을 함께 보관합니다.
 - `results[].panel_label_topk`은 실제 수락 태그의 RP·P·R·F1@5·10·20입니다. 1·2번의 태그별 `*_join.csv`와 3·5번의 `articles.json`·test 점수 JSON을 보관하면 다시 집계할 수 있습니다. [공통 계산 기준](../biodex/NEGATIVE_PRUNING_RUNBOOK.ko.md#품질-집계)
 - 네 live 행의 `test_wall_s`, `lm_calls`, `vs_labels`, `vs_join_full`을 비교합니다. 5번은 `preparation_wall_s`와 `first_use_wall_s`를 추가로 보고합니다. `total_wall_s`는 `first_use_wall_s`와 같습니다. 1·2·3번의 별도 준비 비용은 `0`입니다.
 - 1·2·3번 test 시간의 원본은 `experiment{1,2,3}_total_wall_s.txt`입니다. 5번은 `experiment5_preparation_wall_s.txt`와 `experiment5_test_wall_s.txt`이며, 구간 로그는 `experiment5_prepare.log`와 `experiment5.log`입니다. 실패한 구간의 타이머 숫자는 부분 실행 기록으로만 보존합니다.
