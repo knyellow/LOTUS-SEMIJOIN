@@ -8,8 +8,10 @@ import math
 import os
 import time
 from contextlib import contextmanager
+from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
+from typing import NamedTuple
 
 import numpy as np
 
@@ -17,6 +19,25 @@ MODEL = "FremyCompany/BioLORD-2023"
 MODELS = {"e5": "intfloat/e5-base-v2", "biolord": MODEL}
 CHUNK_TOKENS = 128
 REPRESENTATION = "abstract_chunk_max"
+
+
+class Scoring(NamedTuple):
+    models: dict[str, str]
+    representation: str
+    text_column: str
+    experiment_models: dict[int, str]
+
+
+BIODEX_SCORING = Scoring(
+    models=MODELS, representation=REPRESENTATION, text_column="abstract",
+    experiment_models={3: "e5", 4: "biolord", 5: "biolord"},
+)
+
+
+def benchmark_module(benchmark):
+    if benchmark is None:
+        import semijoin_baseline as benchmark
+    return benchmark
 
 
 def digest(value) -> str:
@@ -39,10 +60,10 @@ def distinct_output(output: Path, inputs: list[Path]) -> None:
         raise ValueError("Output must differ from the input and source result files.")
 
 
-def article_digest(articles) -> str:
+def article_digest(articles, text_column="abstract") -> str:
     columns = ["_qid", "patient_description", "reactions_list"]
-    if "abstract" in articles.columns:
-        columns.append("abstract")
+    if text_column in articles.columns:
+        columns.append(text_column)
     return digest(articles[columns].to_dict("records"))
 
 
@@ -64,10 +85,13 @@ def keep_article(scores: list[float | None], threshold: float | None) -> bool:
     return threshold is None or score is None or score >= threshold
 
 
-def load_scores(path: Path) -> dict:
+def load_scores(path: Path, scoring=BIODEX_SCORING) -> dict:
     data = read_json(path)
-    if data["scorer"].get("representation") != REPRESENTATION or data["scorer"]["model"] not in MODELS.values():
-        raise ValueError("Regenerate scores with the shared abstract-chunk representation.")
+    if (
+        data["scorer"].get("representation") != scoring.representation
+        or data["scorer"]["model"] not in scoring.models.values()
+    ):
+        raise ValueError(f"Regenerate scores with the {scoring.representation} representation and a supported model.")
     rows, reactions = data["articles"], data["reactions"]
     if not rows or not reactions or len(reactions) != len(set(reactions)):
         raise ValueError("Scores require articles and distinct reaction labels.")
@@ -142,13 +166,13 @@ def compare_baselines(scores: dict, paths: list[Path], baseline) -> dict:
     }
 
 
-def check_baselines(args) -> None:
-    import semijoin_baseline as baseline
+def check_baselines(args, *, benchmark=None, scoring=BIODEX_SCORING) -> None:
+    baseline = benchmark_module(benchmark)
 
     distinct_output(args.output, [args.scores, *args.baseline_summary])
     if args.output.exists():
         raise ValueError("Comparison output already exists; choose a new path.")
-    scores = load_scores(args.scores)
+    scores = load_scores(args.scores, scoring)
     if scores["split"] != "test" or scores["reactions"] != baseline.REACTION_SETS[baseline.REACTION_SET]:
         raise ValueError("Compare baselines against test scores for the current reaction panel.")
     report = compare_baselines(scores, args.baseline_summary, baseline)
@@ -203,28 +227,28 @@ def abstract_chunks(text: str, tokenizers: dict) -> list[str]:
     return chunks
 
 
-def make_scores(args) -> None:
+def make_scores(args, *, benchmark=None, scoring=BIODEX_SCORING) -> None:
     if args.output.exists():
         raise ValueError("Score output already exists; reuse it or choose a new path.")
-    import semijoin_baseline as baseline
     from transformers import AutoTokenizer
 
     from lotus.models import SentenceTransformersRM
 
+    baseline = benchmark_module(benchmark)
     articles = baseline.load_articles(args.n_articles, split=args.split, include_abstract=True)
     reactions = baseline.REACTION_SETS[baseline.REACTION_SET]
     if articles.empty:
         raise ValueError("The requested article set is empty.")
     started = time.perf_counter()
-    model_name = getattr(args, "model", "biolord")
-    rm = SentenceTransformersRM(model=MODELS[model_name], device=args.device, normalize_embeddings=True)
+    model_name = getattr(args, "model", scoring.experiment_models[5])
+    rm = SentenceTransformersRM(model=scoring.models[model_name], device=args.device, normalize_embeddings=True)
     if rm.transformer.max_seq_length < CHUNK_TOKENS:
         raise ValueError("The embedding model input limit is smaller than the common chunk budget.")
     tokenizers = {
         name: rm.transformer.tokenizer if name == model_name else AutoTokenizer.from_pretrained(model)
-        for name, model in MODELS.items()
+        for name, model in scoring.models.items()
     }
-    chunks = [abstract_chunks(text, tokenizers) for text in articles["abstract"]]
+    chunks = [abstract_chunks(text, tokenizers) for text in articles[scoring.text_column]]
     flat_chunks = [text for group in chunks for text in group]
     label_texts = [("query: " if model_name == "e5" else "") + label for label in reactions]
     if any(
@@ -263,17 +287,17 @@ def make_scores(args) -> None:
         args.output,
         {
             "scorer": {
-                "model": MODELS[model_name],
+                "model": scoring.models[model_name],
                 "revision": getattr(rm.transformer[0].auto_model.config, "_commit_hash", None),
                 "max_seq_length": rm.transformer.max_seq_length,
                 "normalize_embeddings": True,
-                "representation": REPRESENTATION,
+                "representation": scoring.representation,
                 "chunking": {
                     "version": 1,
                     "token_budget": CHUNK_TOKENS,
                     "overlap": 0,
                     "tokenizers": {
-                        name: {"model": MODELS[name], "sha256": tokenizer_digest(tokenizer)}
+                        name: {"model": scoring.models[name], "sha256": tokenizer_digest(tokenizer)}
                         for name, tokenizer in tokenizers.items()
                     },
                 },
@@ -281,7 +305,7 @@ def make_scores(args) -> None:
                 "label_prefix": "query: " if model_name == "e5" else "",
             },
             "split": args.split,
-            "input_sha256": article_digest(articles),
+            "input_sha256": article_digest(articles, scoring.text_column),
             "chunks_sha256": digest(chunks),
             "reactions": reactions,
             "embedding_time_s": elapsed,
@@ -314,11 +338,12 @@ def calibrate(scores: dict, target: float) -> dict:
     }
 
 
-def calibrate_file(args) -> None:
+def calibrate_file(args, *, scoring=BIODEX_SCORING) -> None:
     distinct_output(args.output, [args.scores])
-    scores = load_scores(args.scores)
-    if scores["scorer"]["model"] != MODEL:
-        raise ValueError("Experiment 5 calibration requires BioLORD scores.")
+    scores = load_scores(args.scores, scoring)
+    pruning_model = scoring.models[scoring.experiment_models[5]]
+    if scores["scorer"]["model"] != pruning_model:
+        raise ValueError(f"Experiment 5 calibration requires {pruning_model} scores.")
     if scores["split"] != "validation":
         raise ValueError("Choose thresholds on validation scores before evaluating test data.")
     save_json(
@@ -332,9 +357,11 @@ def calibrate_file(args) -> None:
     )
 
 
-def threshold_from_args(args, scores: dict) -> tuple[float | None, dict]:
+def threshold_from_args(args, scores: dict, scoring=BIODEX_SCORING) -> tuple[float | None, dict]:
     experiment = getattr(args, "experiment", 5)
-    expected_model = MODELS["e5"] if experiment == 3 else MODEL
+    if experiment not in scoring.experiment_models:
+        raise ValueError(f"Experiment {experiment} is unavailable for this benchmark.")
+    expected_model = scoring.models[scoring.experiment_models[experiment]]
     if scores["scorer"]["model"] != expected_model:
         raise ValueError(f"Experiment {experiment} requires {expected_model} scores.")
     if experiment in (3, 4):
@@ -487,24 +514,24 @@ def output_lock(directory: Path):
             set_file_lock(stream, release=True)
 
 
-def run(args) -> None:
+def run(args, *, benchmark=None, scoring=BIODEX_SCORING) -> None:
     args.output_dir.mkdir(parents=True, exist_ok=True)
     with output_lock(args.output_dir):
-        run_locked(args)
+        run_locked(args, benchmark=benchmark, scoring=scoring)
 
 
-def run_locked(args) -> None:
-    import semijoin_baseline as baseline
+def run_locked(args, *, benchmark=None, scoring=BIODEX_SCORING) -> None:
+    baseline = benchmark_module(benchmark)
 
     started = time.perf_counter()
-    scores = load_scores(args.scores)
-    threshold, threshold_source = threshold_from_args(args, scores)
+    scores = load_scores(args.scores, scoring)
+    threshold, threshold_source = threshold_from_args(args, scores, scoring)
     if scores["split"] != "test":
         raise ValueError("Run the LLM evaluation on test scores.")
     articles = baseline.load_articles(len(scores["articles"]), split=scores["split"], include_abstract=True)
     if (
         baseline.REACTION_SETS[baseline.REACTION_SET] != scores["reactions"]
-        or article_digest(articles) != scores["input_sha256"]
+        or article_digest(articles, scoring.text_column) != scores["input_sha256"]
     ):
         raise ValueError("The loaded dataset or reaction panel differs from the score file.")
     model_config = baseline.lm_config()
@@ -620,7 +647,7 @@ def completed_run(scores: dict, directory: Path) -> tuple[dict, list[dict], dict
     return manifest, source, source_summary
 
 
-def replay(args) -> None:
+def replay(args, *, scoring=BIODEX_SCORING) -> None:
     inputs = [
         args.scores,
         *(args.source_dir / name for name in ["manifest.json", "progress.jsonl", "articles.json", "summary.json"]),
@@ -628,9 +655,9 @@ def replay(args) -> None:
     if args.calibration is not None:
         inputs.append(args.calibration)
     distinct_output(args.output, inputs)
-    scores = load_scores(args.scores)
+    scores = load_scores(args.scores, scoring)
     manifest, source, _ = completed_run(scores, args.source_dir)
-    threshold, threshold_source = threshold_from_args(args, scores)
+    threshold, threshold_source = threshold_from_args(args, scores, scoring)
     records = apply_gate(scores, source, threshold)
     summary = summarize(records)
     summary.update(
@@ -647,8 +674,8 @@ def replay(args) -> None:
     print(json.dumps(summary, indent=2))
 
 
-def comparison_prf(pred: set[int], reference: set[int]) -> dict:
-    import semijoin_baseline as baseline
+def comparison_prf(pred: set[int], reference: set[int], *, benchmark=None) -> dict:
+    baseline = benchmark_module(benchmark)
 
     tp = len(pred & reference)
     return {
@@ -705,14 +732,14 @@ def panel_topk_metrics(
     return topk
 
 
-def report(args) -> None:
+def report(args, *, benchmark=None, scoring=BIODEX_SCORING) -> None:
     """Standardize saved results after evaluation; never call the LLM or load the dataset."""
-    import semijoin_baseline as baseline
+    baseline = benchmark_module(benchmark)
 
     inputs = [args.scores, *args.baseline_summary, *args.replay]
     if args.output.exists():
         raise ValueError("Report output already exists; choose a new path.")
-    reference = load_scores(args.scores)
+    reference = load_scores(args.scores, scoring)
     if reference["split"] != "test":
         raise ValueError("Report requires test scores as the gold reference.")
     universe = {row["_qid"] for row in reference["articles"]}
@@ -735,24 +762,27 @@ def report(args) -> None:
     for score_path, directory in args.runs:
         inputs.extend([score_path, *(directory / name for name in
                                     ("manifest.json", "progress.jsonl", "articles.json", "summary.json"))])
-        scores = load_scores(score_path)
+        scores = load_scores(score_path, scoring)
         if cohort(scores) != cohort(reference):
             raise ValueError("Report score files have different articles, gold labels, reactions, or chunks.")
         manifest, records, summary = completed_run(scores, directory)
         threshold_from_args(SimpleNamespace(experiment=manifest["experiment"], threshold=manifest["threshold"],
-                                            calibration=None), scores)
+                                            calibration=None), scores, scoring)
         live.append((manifest, records, summary, directory, scores))
     keys = ("model", "instruction", "temperature", "max_tokens", "workers", "llm_batch",
             "endpoint_sha256", "llm_server_id")
     if live and any(any(m.get(key) != live[0][0].get(key) for key in keys) for m, *_ in live):
         raise ValueError("Live runs use different LLM, prompt, server, or execution settings.")
-    # Compare independent BioLORD computations after completed_run verifies each original file.
-    biolord_digests = {
+    # Compare independent computations for the model used by pruning.
+    pruning_experiments = {n for n, model in scoring.experiment_models.items() if model == scoring.experiment_models[5]}
+    pruning_model_digests = {
         digest({key: value for key, value in scores.items() if key != "embedding_time_s"})
-        for manifest, _, _, _, scores in live if manifest["experiment"] in (4, 5)
+        for manifest, _, _, _, scores in live if manifest["experiment"] in pruning_experiments
     }
-    if len(biolord_digests) > 1:
-        raise ValueError("Experiments 4 and 5 require identical BioLORD score files apart from embedding_time_s.")
+    if len(pruning_model_digests) > 1:
+        model = scoring.experiment_models[5]
+        name = "BioLORD" if model == "biolord" else model.upper()
+        raise ValueError(f"Independent runs require identical {name} score files apart from embedding_time_s.")
     summaries = [read_json(path) for path in args.baseline_summary]
 
     def recorded_value(key, values):
@@ -763,7 +793,8 @@ def report(args) -> None:
 
     if live:
         model = live[0][0]["model"]
-        prompts = {baseline.PAPER_JOIN_INSTRUCTION: "paper", baseline.ADR_JOIN_INSTRUCTION: "adr"}
+        prompts = ({baseline.PAPER_JOIN_INSTRUCTION: "paper", baseline.ADR_JOIN_INSTRUCTION: "adr"}
+                   if benchmark is None else {baseline.JOIN_INSTRUCTION: baseline.PROMPT})
         if live[0][0]["instruction"] not in prompts:
             raise ValueError("The saved prompt is not a supported baseline instruction.")
         prompt = prompts[live[0][0]["instruction"]]
@@ -838,8 +869,8 @@ def report(args) -> None:
             "n_articles": len(universe), "n_positive": len(gold), "n_selected": len(pred),
             "lm_calls": calls, "lm_calls_kind": "replayed_logical_pair_evaluations" if mode == "replay"
             else "logical_pair_evaluations",
-            "vs_labels": comparison_prf(pred, gold),
-            "vs_join_full": comparison_prf(pred, full) if full is not None else None,
+            "vs_labels": comparison_prf(pred, gold, benchmark=baseline),
+            "vs_join_full": comparison_prf(pred, full, benchmark=baseline) if full is not None else None,
             "panel_label_topk": topk,
             "panel_label_rank_precision": (
                 {f"rp_at_{k}": metrics["rank_precision"] for k, metrics in topk.items()} if topk is not None else None
@@ -861,7 +892,7 @@ def report(args) -> None:
             raise ValueError("Replay source is ambiguous; supply only its original live run.")
         manifest, records, _, _, scores = sources[0]
         summary = saved["summary"]
-        threshold_from_args(SimpleNamespace(experiment=5, threshold=summary["threshold"], calibration=None), scores)
+        threshold_from_args(SimpleNamespace(experiment=5, threshold=summary["threshold"], calibration=None), scores, scoring)
         replayed = apply_gate(scores, records, summary["threshold"])
         if (saved["articles"] != replayed or summary.get("experiment") != 5 or summary.get("replay") is not True
                 or summary.get("lm_calls_kind") != "replayed_logical_pair_evaluations"
@@ -872,10 +903,13 @@ def report(args) -> None:
     if not results:
         raise ValueError("Supply at least one baseline summary or completed --run.")
     distinct_output(args.output, inputs)
+    experiments = {1, 2, *scoring.experiment_models}
+    live_experiments = {row["experiment"] for row in results if row["mode"] == "live"}
     save_json(args.output, {
         "reference_scores_sha256": digest(reference),
         "results": results,
-        "missing_experiments": sorted(set(range(1, 6)) - {row["experiment"] for row in results if row["mode"] == "live"}),
+        "missing_experiments": sorted(experiments - live_experiments),
+        **({"not_applicable_experiments": sorted(set(range(1, 6)) - experiments)} if benchmark is not None else {}),
         "baseline_comparison": comparison,
         "notes": [
             "Article-level precision/recall/F1 values are recomputed from article ID sets and rounded to four decimals.",
@@ -891,33 +925,33 @@ def report(args) -> None:
     print(json.dumps(read_json(args.output), indent=2))
 
 
-def main() -> None:
+def main(*, benchmark=None, scoring=BIODEX_SCORING) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    score = commands.add_parser("score", help="Embed abstract chunks and target labels; no LLM calls.")
-    score.add_argument("--model", choices=list(MODELS), default="biolord")
+    score = commands.add_parser("score", help="Embed text chunks and target labels; no LLM calls.")
+    score.add_argument("--model", choices=list(scoring.models), default=scoring.experiment_models[5])
     score.add_argument("--split", choices=["validation", "test"], required=True)
     score.add_argument("--n-articles", type=int)
     score.add_argument("--device", default="cpu")
     score.add_argument("--output", type=Path, required=True)
-    score.set_defaults(action=make_scores)
+    score.set_defaults(action=partial(make_scores, benchmark=benchmark, scoring=scoring))
     calibration = commands.add_parser("calibrate", help="Choose two thresholds from validation labels; no LLM calls.")
     calibration.add_argument("scores", type=Path)
     calibration.add_argument("--output", type=Path, required=True)
-    calibration.set_defaults(action=calibrate_file)
+    calibration.set_defaults(action=partial(calibrate_file, scoring=scoring))
     comparison = commands.add_parser("check-baselines", help="Compare recorded experiment 1/2 settings; no LLM calls.")
     comparison.add_argument("scores", type=Path)
     comparison.add_argument("--baseline-summary", type=Path, action="append", required=True)
     comparison.add_argument("--output", type=Path, required=True)
-    comparison.set_defaults(action=check_baselines)
+    comparison.set_defaults(action=partial(check_baselines, benchmark=benchmark, scoring=scoring))
     reporting = commands.add_parser("report", help="Recompute common experiment 1-5 metrics from saved artifacts; no LLM calls.")
     reporting.add_argument("--scores", type=Path, required=True)
     reporting.add_argument("--baseline-summary", type=Path, action="append", default=[])
     reporting.add_argument("--run", dest="runs", type=Path, nargs=2, action="append", default=[], metavar=("SCORES", "DIR"))
     reporting.add_argument("--replay", type=Path, action="append", default=[])
     reporting.add_argument("--output", type=Path, required=True)
-    reporting.set_defaults(action=report)
-    for name, action in [("run", run), ("replay", replay)]:
+    reporting.set_defaults(action=partial(report, benchmark=benchmark, scoring=scoring))
+    for name, action in [("run", partial(run, benchmark=benchmark, scoring=scoring)), ("replay", partial(replay, scoring=scoring))]:
         command = commands.add_parser(name)
         command.add_argument("scores", type=Path)
         thresholds = command.add_mutually_exclusive_group()
@@ -925,7 +959,7 @@ def main() -> None:
         thresholds.add_argument("--calibration", type=Path)
         command.add_argument("--policy", choices=["conservative", "retain_95"], default="conservative")
         if name == "run":
-            command.add_argument("--experiment", type=int, choices=[3, 4, 5], default=5)
+            command.add_argument("--experiment", type=int, choices=list(scoring.experiment_models), default=5)
             command.add_argument("--baseline-summary", type=Path, action="append")
             command.add_argument("--output-dir", type=Path, required=True)
         else:

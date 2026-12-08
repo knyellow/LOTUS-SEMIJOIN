@@ -5,9 +5,14 @@ import sys
 from importlib.metadata import version
 from pathlib import Path
 
-from prepare_pinned_cache import MODEL_REVISIONS
-from semijoin_baseline import HAEMATOLOGIC_REACTIONS, TRUNCATION_LIMIT, load_articles
-from semijoin_pruning import MODELS, article_digest, digest, tokenizer_digest
+if __package__:
+    from .prepare_pinned_cache import MODEL_REVISIONS
+    from .semijoin_baseline import HAEMATOLOGIC_REACTIONS, TRUNCATION_LIMIT, load_articles
+    from .semijoin_pruning import MODELS, article_digest, digest, tokenizer_digest
+else:
+    from prepare_pinned_cache import MODEL_REVISIONS
+    from semijoin_baseline import HAEMATOLOGIC_REACTIONS, TRUNCATION_LIMIT, load_articles
+    from semijoin_pruning import MODELS, article_digest, digest, tokenizer_digest
 
 # (article count, panel positives, input SHA-256, abstract chunks SHA-256)
 SPLITS = {
@@ -61,10 +66,9 @@ def verify_scores(scores: dict, model: str, split: str) -> None:
         raise ValueError(f"Unexpected blood-panel input, scorer or device for {model} {split}.")
 
 
-def main() -> None:
+def verify_environment() -> None:
     import lotus
     import torch
-    from lotus.models import SentenceTransformersRM
 
     if Path(lotus.__file__).resolve().parent != Path(__file__).resolve().parents[2] / "lotus":
         raise ValueError("Install LOTUS from this checkout with python -m pip install --no-deps -e .")
@@ -76,6 +80,12 @@ def main() -> None:
         actual = version(package)
         if actual != expected:
             raise ValueError(f"Expected {package}=={expected}, found {actual}.")
+
+
+def main() -> None:
+    from lotus.models import SentenceTransformersRM
+
+    verify_environment()
     if TRUNCATION_LIMIT != 8000:
         raise ValueError("The LLM input limit differs from the liver experiment.")
     for split, (count, positives, input_hash, _) in SPLITS.items():

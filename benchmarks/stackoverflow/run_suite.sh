@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+# Independent live runs of Full Join, fixed early stop, E5 ordering and E5 pruning.
+set -euo pipefail
+# The shared BioDEX baseline reads PROMPT at import time. Stack Overflow supplies its own predicate.
+unset PYTHONOPTIMIZE PROMPT
+
+if [ "$#" -ne 4 ]; then
+  echo 'Usage: bash run_suite.sh NEW_STUDY_DIR LLAMA_SERVER MODEL_GGUF SOURCE_DIR' >&2
+  exit 2
+fi
+
+llama_server="$(realpath -e -- "$2")"
+gguf="$(realpath -e -- "$3")"
+source_dir="$(realpath -e -- "$4")"
+test -x "$llama_server"
+test -f "$gguf"
+mkdir -- "$1"
+export R
+R="$(cd "$1" && pwd -P)"
+cd "$(dirname "$0")/.."
+
+git rev-parse HEAD > "$R/code_commit.txt"
+if ! git -C .. diff --quiet HEAD --; then
+  echo 'Commit the benchmark and LOTUS changes before measuring.' >&2
+  exit 1
+fi
+export SHARD=0/1 LLM_BATCH=8 EARLY_WORKERS=8
+export LLM_MODEL=hosted_vllm/llama3.1-70b LLM_API_BASE=http://127.0.0.1:8080/v1
+export HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1 SERVER_CACHE_POLICY=fresh_llama_server_for_each_experiment
+export NO_PROXY="127.0.0.1,localhost${NO_PROXY:+,$NO_PROXY}"
+export no_proxy="$NO_PROXY"
+export STACK_INPUT="$R/input/input.json"
+
+source ./semijoin_server.sh
+prepare_server "$llama_server" "$gguf"
+python -m pip freeze > "$R/python_packages.txt"
+python --version > "$R/python_version.txt"
+python -m stackoverflow.prepare "$source_dir" "$R/input" --check-reference > "$R/input_audit.log" 2>&1
+env CUDA_VISIBLE_DEVICES='' python -m stackoverflow.semijoin verify-inputs \
+  > "$R/inputs.jsonl" 2> "$R/preparation.log"
+
+stack_cli() { python -m stackoverflow.semijoin "$@"; }
+score() {
+  local split="$1" output="$2"
+  local -a limit=()
+  if [ "$split" = test ]; then limit=(--n-articles 250); fi
+  /usr/bin/time -f '%e' -o "$R/${output}_wall_s.txt" \
+    env CUDA_VISIBLE_DEVICES='' python -m stackoverflow.semijoin score \
+    --split "$split" --model e5 --device cpu "${limit[@]}" --output "$R/$output.json" > "$R/$output.log" 2>&1
+  stack_cli verify-scores "$R/$output.json" "$split"
+}
+workflow() {
+  local number="$1" test_scores=test_e5
+  local -a policy=()
+  if [ "$number" = 5 ]; then
+    score validation validation_e5
+    /usr/bin/time -f '%e' -o "$R/calibration_wall_s.txt" \
+      python -m stackoverflow.semijoin calibrate "$R/validation_e5.json" \
+      --output "$R/thresholds.json" > "$R/calibration.log" 2>&1
+    test_scores=test_e5_exp5
+    policy=(--calibration "$R/thresholds.json" --policy conservative)
+  fi
+  score test "$test_scores"
+  /usr/bin/time -f '%e' -o "$R/experiment${number}_llm_wall_s.txt" \
+    python -m stackoverflow.semijoin run "$R/$test_scores.json" --experiment "$number" \
+    "${policy[@]}" --output-dir "$R/experiment$number" > "$R/experiment${number}_llm.log" 2>&1
+}
+export -f stack_cli score workflow
+
+baseline_subdir=llama3.1-70b/stackoverflow/tag/n=250
+for experiment in 1 2 3 5; do
+  name="experiment$experiment"
+  start_server "$name"
+  preflight "$name"
+  timer=(/usr/bin/time -f '%e' -o "$R/${name}_total_wall_s.txt")
+  if [ "$experiment" -le 2 ]; then
+    mode=full
+    if [ "$experiment" = 2 ]; then mode=early; fi
+    run_job "$R/$name.log" "${timer[@]}" env STACK_RESULTS_DIR="$R/$name" \
+      python -m stackoverflow.semijoin baseline "$mode"
+    test -s "$R/$name/$baseline_subdir/summary_$mode.json"
+  else
+    run_job "$R/$name.log" "${timer[@]}" bash -euo pipefail -c 'workflow "$1"' -- "$experiment"
+    test -s "$R/$name/summary.json"
+    test -s "$R/$name/articles.json"
+  fi
+  stop_server
+  printf '%s completed\n' "$name" | tee -a "$R/completed_experiments.log"
+done
+
+# These analyses use saved results only, after all live timers have finished.
+for policy in conservative retain_95; do
+  stack_cli replay "$R/test_e5.json" --calibration "$R/thresholds.json" --policy "$policy" \
+    --source-dir "$R/experiment3" --output "$R/experiment5_${policy}_replay.json"
+done
+stack_cli report --scores "$R/test_e5.json" \
+  --baseline-summary "$R/experiment1/$baseline_subdir/summary_full.json" \
+  --baseline-summary "$R/experiment2/$baseline_subdir/summary_early.json" \
+  --run "$R/test_e5.json" "$R/experiment3" \
+  --run "$R/test_e5_exp5.json" "$R/experiment5" \
+  --replay "$R/experiment5_conservative_replay.json" \
+  --replay "$R/experiment5_retain_95_replay.json" --output "$R/comparison.json"
+python - "$R" <<'PY'
+import sys
+from pathlib import Path
+from biodex.semijoin_pruning import read_json, save_json
+
+root = Path(sys.argv[1])
+path = root / "comparison.json"
+result = read_json(path)
+for row in result["results"]:
+    timer = root / f"experiment{row['experiment']}_total_wall_s.txt"
+    row["total_wall_s"] = float(timer.read_text()) if row["mode"] == "live" else None
+save_json(path, result)
+PY

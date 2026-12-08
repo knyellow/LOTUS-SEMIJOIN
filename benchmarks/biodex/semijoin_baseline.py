@@ -139,9 +139,9 @@ def load_articles(n: int | None, split: str = "test", include_abstract: bool = F
     return df[columns]
 
 
-def semi_join(articles: pd.DataFrame, reactions: pd.DataFrame, cascade_args: CascadeArgs | None):
+def semi_join(articles: pd.DataFrame, reactions: pd.DataFrame, cascade_args: CascadeArgs | None, *, instruction=None):
     left_cols = list(articles.columns)
-    joined = articles.sem_join(reactions, JOIN_INSTRUCTION, cascade_args=cascade_args)
+    joined = articles.sem_join(reactions, instruction or JOIN_INSTRUCTION, cascade_args=cascade_args)
     # projection onto the left columns + duplicate elimination on the left row id
     return joined[left_cols].drop_duplicates(subset="_qid"), joined
 
@@ -150,7 +150,7 @@ CHUNK = 10  # articles per join_full checkpoint
 SHARD = os.environ.get("SHARD", "0/1")  # "i/k": this process runs chunks with index % k == i
 
 
-def run_full_chunks(articles: pd.DataFrame, reactions: pd.DataFrame, lm: CountingLM, chunk_dir: str) -> None:
+def run_full_chunks(articles: pd.DataFrame, reactions: pd.DataFrame, lm: CountingLM, chunk_dir: str, *, instruction=None):
     """join_full in article chunks; each finished chunk is saved, so a crash or node expiry loses at most one chunk."""
     os.makedirs(chunk_dir, exist_ok=True)
     shard_id, n_shards = map(int, SHARD.split("/"))
@@ -160,7 +160,7 @@ def run_full_chunks(articles: pd.DataFrame, reactions: pd.DataFrame, lm: Countin
             continue
         calls_before = lm.n_calls
         t = time.time()
-        _, joined = semi_join(articles.iloc[start : start + CHUNK], reactions, None)
+        _, joined = semi_join(articles.iloc[start : start + CHUNK], reactions, None, instruction=instruction)
         elapsed = time.time() - t
         joined[["_qid", "title", "reaction"]].to_csv(os.path.join(chunk_dir, f"{start:04d}.csv"), index=False)
         with open(meta_path, "w") as f:  # written last: marks the chunk as done
@@ -173,7 +173,10 @@ def merge_full_chunks(n: int, chunk_dir: str) -> tuple[pd.DataFrame, int, float]
     starts = range(0, n, CHUNK)
     if not all(os.path.exists(os.path.join(chunk_dir, f"{s:04d}.json")) for s in starts):
         return None
-    metas = [json.load(open(os.path.join(chunk_dir, f"{s:04d}.json"))) for s in starts]
+    metas = []
+    for start in starts:
+        with open(os.path.join(chunk_dir, f"{start:04d}.json")) as stream:
+            metas.append(json.load(stream))
     joined = pd.concat([pd.read_csv(os.path.join(chunk_dir, f"{s:04d}.csv")) for s in starts], ignore_index=True)
     return joined, sum(m["lm_calls"] for m in metas), sum(m["time_s"] for m in metas)
 
@@ -187,6 +190,8 @@ def run_early_stop(
     lm: CountingLM,
     path: str,
     reaction_orders: dict[int, list[int]] | None = None,
+    *,
+    instruction=None,
 ):
     """Early-stopping semi-join. One JSONL line per finished article, so reruns resume where they stopped.
 
@@ -213,7 +218,7 @@ def run_early_stop(
                 "patient_description",
                 "reaction",
                 lm,
-                JOIN_INSTRUCTION,
+                instruction or JOIN_INSTRUCTION,
                 show_progress_bar=False,
             )
             calls += 1
@@ -249,19 +254,21 @@ def prf(pred: set, gold: set) -> dict:
 def main():
     n = int(sys.argv[1]) if len(sys.argv) > 1 else 100
     which = sys.argv[2] if len(sys.argv) > 2 else "both"
+    run_baselines(n, which, load_articles, REACTION_SET, REACTION_SETS[REACTION_SET], PROMPT, RESULTS_DIR)
 
+
+def run_baselines(n, which, load, reaction_set, reaction_list, prompt, results_dir, *, instruction=None):
     lm = configure()
-    articles = load_articles(n)
-    reaction_list = REACTION_SETS[REACTION_SET]
+    articles = load(n)
     reactions = pd.DataFrame({"reaction": reaction_list})
     gold = set(articles.loc[articles["reactions_list"].apply(lambda rl: bool(set(rl) & set(reaction_list))), "_qid"])
     print(f"{n} articles x {len(reactions)} reactions = {n * len(reactions)} pairs, {len(gold)} gold articles")
 
-    out_dir = os.path.join(RESULTS_DIR, LLM_MODEL.split("/")[-1], f"n={n}")
-    if REACTION_SET != "liver":  # liver results predate reaction sets and live directly under the model dir
-        out_dir = os.path.join(RESULTS_DIR, LLM_MODEL.split("/")[-1], REACTION_SET, f"n={n}")
-    if PROMPT != "paper":  # e.g. semijoin_results/llama3.1-70b/adr/n=500
-        out_dir = os.path.join(os.path.dirname(out_dir), PROMPT, os.path.basename(out_dir))
+    out_dir = os.path.join(results_dir, LLM_MODEL.split("/")[-1], f"n={n}")
+    if reaction_set != "liver":  # liver results predate reaction sets and live directly under the model dir
+        out_dir = os.path.join(results_dir, LLM_MODEL.split("/")[-1], reaction_set, f"n={n}")
+    if prompt != "paper":  # e.g. semijoin_results/llama3.1-70b/adr/n=500
+        out_dir = os.path.join(os.path.dirname(out_dir), prompt, os.path.basename(out_dir))
     os.makedirs(out_dir, exist_ok=True)
     runs = {}
     oracle = None
@@ -292,7 +299,7 @@ def main():
     for name, cascade_args in configs.items():
         print(f"\n=== {name} ===")
         if name == "join_full":
-            run_full_chunks(articles, reactions, lm, chunk_dir)
+            run_full_chunks(articles, reactions, lm, chunk_dir, instruction=instruction)
             merged = merge_full_chunks(n, chunk_dir)
             if merged is None:
                 print(f"join_full: shard {SHARD} done, other chunks still missing in {chunk_dir}")
@@ -300,13 +307,15 @@ def main():
             joined, calls, elapsed = merged
         elif name == "early_stop":
             start = time.time()
-            joined, calls = run_early_stop(articles, reaction_list, lm, os.path.join(out_dir, "early_stop_progress.jsonl"))
+            joined, calls = run_early_stop(
+                articles, reaction_list, lm, os.path.join(out_dir, "early_stop_progress.jsonl"), instruction=instruction
+            )
             elapsed = time.time() - start  # wall clock of this invocation only (resumed runs undercount)
             joined["title"] = joined["_qid"].map(articles.set_index("_qid")["title"])
         else:
             calls_before = lm.n_calls
             start = time.time()
-            _, joined = semi_join(articles, reactions, cascade_args)
+            _, joined = semi_join(articles, reactions, cascade_args, instruction=instruction)
             calls, elapsed = lm.n_calls - calls_before, time.time() - start
         # projection onto the left row id (same as semi_join(), kept as ids so chunked results merge too)
         semi = articles[articles["_qid"].isin(set(joined["_qid"]))]
@@ -335,7 +344,7 @@ def main():
 
     summary_name = "summary.json" if which == "both" else f"summary_{which}.json"
     with open(os.path.join(out_dir, summary_name), "w") as f:
-        json.dump({"reaction_set": REACTION_SET, "prompt": PROMPT, "reactions": reaction_list, "runs": runs}, f, indent=2)
+        json.dump({"reaction_set": reaction_set, "prompt": prompt, "reactions": reaction_list, "runs": runs}, f, indent=2)
     print(f"\nsaved to {out_dir}/")
 
 

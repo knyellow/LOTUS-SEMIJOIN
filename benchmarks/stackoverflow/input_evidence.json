@@ -1,0 +1,110 @@
+{
+  "source_revision": "d16b468846326baf2b325ffca735dd0d0f37bde3",
+  "source_sha256": {
+    "stack_questions.csv": "115e51cc7235bd29b68dbc1e996e58a747a464affce332e0ba3e97e7adb82979",
+    "stack_tags.csv": "5779866b417dc5ceff96bec97162d6978cb5e92de0529fe4886b6b5cf586a906",
+    "table_a_stack.csv": "f0a63f41632b618cd91061cf0df41494bea4c0006ab6c4f891d4564e321bb841",
+    "table_b_stack.csv": "5e1d7972177a9173de98b139481cd8bff51f8c9b83414bbfa0404a1e49f50546",
+    "stack_ground_truth.csv": "17bb030acda5deba4df60abcea9f866991d50dd7d0aa12cbde80029aa1e463ec"
+  },
+  "seed": "20261207",
+  "tags": [
+    "python",
+    "database",
+    ".net",
+    "linux",
+    "multithreading",
+    "c++",
+    "sql-server",
+    "c#",
+    "java",
+    "html"
+  ],
+  "source": {
+    "questions": 5000,
+    "positive": 1785,
+    "negative": 3215,
+    "by_tag": {
+      "python": 268,
+      "database": 52,
+      ".net": 127,
+      "linux": 59,
+      "multithreading": 40,
+      "c++": 213,
+      "sql-server": 85,
+      "c#": 436,
+      "java": 470,
+      "html": 184
+    },
+    "max_chars": 26543,
+    "over_8000": 44,
+    "full_question_present": 4956
+  },
+  "released": {
+    "questions": 250,
+    "positive": 250,
+    "negative": 0,
+    "by_tag": {
+      "python": 38,
+      "database": 8,
+      ".net": 19,
+      "linux": 7,
+      "multithreading": 8,
+      "c++": 34,
+      "sql-server": 9,
+      "c#": 54,
+      "java": 68,
+      "html": 30
+    },
+    "max_chars": 10557,
+    "over_8000": 2,
+    "full_question_present": 248
+  },
+  "released_gold_pairs": 275,
+  "test_validation_id_overlap": 0,
+  "test_validation_text_overlap": 0,
+  "splits": {
+    "validation": {
+      "questions": 500,
+      "positive": 159,
+      "negative": 341,
+      "by_tag": {
+        "python": 31,
+        "database": 6,
+        ".net": 7,
+        "linux": 4,
+        "multithreading": 3,
+        "c++": 19,
+        "sql-server": 8,
+        "c#": 34,
+        "java": 39,
+        "html": 20
+      },
+      "max_chars": 26005,
+      "over_8000": 5,
+      "full_question_present": 495
+    },
+    "test": {
+      "questions": 250,
+      "positive": 91,
+      "negative": 159,
+      "by_tag": {
+        "python": 7,
+        "database": 2,
+        ".net": 4,
+        "linux": 4,
+        "multithreading": 0,
+        "c++": 8,
+        "sql-server": 5,
+        "c#": 24,
+        "java": 25,
+        "html": 17
+      },
+      "max_chars": 7171,
+      "over_8000": 0,
+      "full_question_present": 250
+    }
+  },
+  "input_sha256": "9fa086dd075eba926bc61371a32756f28dc1de05a7e2a541b71f5a151907388a",
+  "per_question_sha256": "7661d96e358998b84132171e832d56ed685a539d9e73656c101941ef6c6bbbb2"
+}
