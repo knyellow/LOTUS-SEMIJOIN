@@ -56,6 +56,8 @@ bash benchmarks/biodex/run_haematologic_suite.sh \
 
 모두 끝나면 `comparison.json`에서 다섯 live 결과의 `lm_calls`, `vs_labels`, `vs_join_full`, `total_wall_s`를 읽습니다. 두 replay는 4번의 저장 판정에 5번의 임계값을 적용한 보조 결과이므로 `total_wall_s`는 비워 둡니다. `completed_experiments.log`의 완료 순서와 `missing_experiments=[]`를 확인합니다. 5번에서 생략된 정답 양성은 `experiment5_conservative/summary.json`의 `n_positive_pruned`에서 확인합니다. 실행 로그에서 요청 오류·입력 잘림을, 점수 로그에서 `null_scores`를 확인합니다.
 
+같은 파일의 `results[].panel_label_rank_precision`에서 후보 라벨 RP@5·10·20을 읽습니다. 1·2번의 라벨별 `*_join.csv`와 3~5번의 `articles.json`·test 점수 JSON을 보관하면 타이머 밖에서 다시 계산할 수 있습니다. 후보가 10개라 RP@10과 RP@20은 같습니다. [공통 계산 기준](NEGATIVE_PRUNING_RUNBOOK.ko.md#품질-집계)
+
 ## GPU 임베딩 시간 별도 측정
 
 혈액 패널 1~5번의 주 결과는 간 패널 실측과 같이 **70B는 GPU, 임베딩은 CPU**로 기록합니다. GPU 임베딩은 본 실험을 마친 뒤, 이 suite가 띄운 70B 서버가 모두 종료된 상태에서 별도 측정합니다. 같은 작업에 할당된 GPU 중 다른 프로세스가 사용하지 않는 한 장을 골라 네 점수 계산에 같은 UUID를 사용합니다. 사용할 GPU가 없으면 GPU 시간만 미측정으로 남깁니다.

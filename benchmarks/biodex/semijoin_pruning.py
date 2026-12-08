@@ -659,6 +659,48 @@ def comparison_prf(pred: set[int], reference: set[int]) -> dict:
     }
 
 
+def read_baseline_ranked_labels(
+    path: Path, selected: set[int], label_index: dict[str, int], expected_rows: int | None, *, single_witness: bool
+) -> dict[int, list[int]] | None:
+    if not path.exists():
+        return None
+    ranked = {}
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        reader = csv.DictReader(stream)
+        if not {"_qid", "reaction"}.issubset(reader.fieldnames or []):
+            raise ValueError(f"{path}: expected _qid and reaction columns.")
+        for row in reader:
+            label = row["reaction"]
+            if label not in label_index:
+                raise ValueError(f"{path}: accepted label is outside the reference panel: {label!r}.")
+            ranked.setdefault(int(row["_qid"]), []).append(label_index[label])
+    if ranked.keys() != selected or (expected_rows is not None and sum(map(len, ranked.values())) != expected_rows):
+        raise ValueError(f"{path}: accepted pairs disagree with the saved article IDs or join row count.")
+    for labels in ranked.values():
+        if len(labels) != len(set(labels)) or (single_witness and len(labels) != 1):
+            raise ValueError(f"{path}: unexpected duplicate pair or multiple early-stop witnesses.")
+        labels.sort()
+    return ranked
+
+
+def panel_rank_precision(
+    gold_by_id: dict[int, set[int]], ranked: dict[int, list[int]] | None
+) -> dict[str, float] | None:
+    """Macro RP over documents with at least one gold label in the candidate panel."""
+    if ranked is None or not gold_by_id:
+        return None
+    return {
+        f"rp_at_{k}": round(
+            math.fsum(
+                len(gold.intersection(ranked.get(qid, [])[:k])) / min(k, len(gold)) for qid, gold in gold_by_id.items()
+            )
+            / len(gold_by_id),
+            4,
+        )
+        for k in (5, 10, 20)
+    }
+
+
 def report(args) -> None:
     """Standardize saved results after evaluation; never call the LLM or load the dataset."""
     import semijoin_baseline as baseline
@@ -670,7 +712,9 @@ def report(args) -> None:
     if reference["split"] != "test":
         raise ValueError("Report requires test scores as the gold reference.")
     universe = {row["_qid"] for row in reference["articles"]}
-    gold = {row["_qid"] for row in reference["articles"] if row["gold_matches"]}
+    gold_by_id = {row["_qid"]: set(row["gold_matches"]) for row in reference["articles"] if row["gold_matches"]}
+    gold = set(gold_by_id)
+    label_index = {label: index for index, label in enumerate(reference["reactions"])}
 
     def cohort(scores):
         return (
@@ -679,8 +723,8 @@ def report(args) -> None:
             [(row["_qid"], row["gold_matches"]) for row in scores["articles"]],
         )
 
-    def selected(records):
-        return {row["_qid"] for row in records if row["matched"] is not None}
+    def accepted_labels(records):
+        return {row["_qid"]: [label_index[row["matched"]]] for row in records if row["matched"] is not None}
 
     # Each run is paired with its original score file; E5 and BioLORD hashes differ.
     live = []
@@ -750,10 +794,11 @@ def report(args) -> None:
             if method not in source["runs"]:
                 continue
             summary = source["runs"][method]
+            pair_path = path.parent / f"{method}_join.csv"
             csv_path = path.parent / f"{method}_semi.csv"
-            if method == "join_full" and not csv_path.exists():
-                csv_path = path.parent / "join_full_join.csv"
-            inputs.append(csv_path)
+            if not csv_path.exists():
+                csv_path = pair_path
+            inputs.extend((csv_path, pair_path))
             with csv_path.open(encoding="utf-8-sig", newline="") as stream:
                 reader = csv.DictReader(stream)
                 if "_qid" not in (reader.fieldnames or []):
@@ -762,16 +807,23 @@ def report(args) -> None:
             if not pred.issubset(universe):
                 raise ValueError(f"{csv_path}: selected article IDs are outside the reference cohort.")
             check_saved_metrics(summary.get("vs_labels", {}), pred, gold, csv_path)
-            value = (digest(source), pred, summary, path)
-            if experiment in historic and historic[experiment][:3] != value[:3]:
-                raise ValueError(f"Conflicting experiment {experiment} results were supplied.")
+            ranked = read_baseline_ranked_labels(
+                pair_path, pred, label_index, summary.get("join_rows"), single_witness=experiment == 2
+            )
+            value = (digest(source), pred, summary, path, ranked)
+            if experiment in historic:
+                previous = historic[experiment]
+                if previous[:3] != value[:3] or (previous[4] is not None and ranked is not None and previous[4] != ranked):
+                    raise ValueError(f"Conflicting experiment {experiment} results were supplied.")
+                if ranked is None:
+                    continue
             historic[experiment] = value
     full = historic[1][1] if 1 in historic else None
     if full is not None and 2 in historic and "vs_join_full" in historic[2][2]:
         check_saved_metrics(historic[2][2]["vs_join_full"], historic[2][1], full, historic[2][3])
     results = []
 
-    def add_result(experiment, mode, pred, summary, source, threshold=None, threshold_source=None):
+    def add_result(experiment, mode, pred, summary, source, ranked, threshold=None, threshold_source=None):
         calls = summary.get("lm_calls")
         if calls is not None and (type(calls) is not int or calls < 0):
             raise ValueError("LLM calls must be a nonnegative integer or absent.")
@@ -783,12 +835,14 @@ def report(args) -> None:
             else "logical_pair_evaluations",
             "vs_labels": comparison_prf(pred, gold),
             "vs_join_full": comparison_prf(pred, full) if full is not None else None,
+            "panel_label_rank_precision": panel_rank_precision(gold_by_id, ranked),
         })
 
-    for experiment, (_, pred, summary, path) in sorted(historic.items()):
-        add_result(experiment, "live", pred, summary, path)
+    for experiment, (_, pred, summary, path, ranked) in sorted(historic.items()):
+        add_result(experiment, "live", pred, summary, path, ranked)
     for manifest, records, summary, directory, _ in live:
-        add_result(manifest["experiment"], "live", selected(records), summary, directory, manifest["threshold"],
+        ranked = accepted_labels(records)
+        add_result(manifest["experiment"], "live", set(ranked), summary, directory, ranked, manifest["threshold"],
                    manifest.get("threshold_source"))
     for path in args.replay:
         saved = read_json(path)
@@ -805,7 +859,8 @@ def report(args) -> None:
                 or summary.get("lm_calls_kind") != "replayed_logical_pair_evaluations"
                 or any(summary.get(key) != value for key, value in summarize(replayed).items())):
             raise ValueError("Replay results disagree with their verified source decisions.")
-        add_result(5, "replay", selected(replayed), summary, path, summary["threshold"], summary.get("threshold_source"))
+        ranked = accepted_labels(replayed)
+        add_result(5, "replay", set(ranked), summary, path, ranked, summary["threshold"], summary.get("threshold_source"))
     if not results:
         raise ValueError("Supply at least one baseline summary or completed --run.")
     distinct_output(args.output, inputs)
@@ -817,6 +872,8 @@ def report(args) -> None:
         "notes": [
             "All precision/recall/F1 values are recomputed from article ID sets and rounded once to four decimals.",
             "vs_join_full is null when experiment 1 is not supplied; an empty supplied full result is not missing.",
+            "Panel label RP averages gold-positive documents, with Full Join labels in candidate order and one "
+            "accepted label at most for early stopping. Missing pair CSVs or no panel positives yield null.",
             "Historical row IDs/counts do not prove identical source articles, prompts, weights, or server state.",
             "Timing is not standardized by this report; retain original scope-labelled timing artifacts.",
             "Replay LLM counts are simulated policy costs; aggregation and replay make no additional LLM calls.",
