@@ -35,9 +35,9 @@ env -u HF_HUB_OFFLINE -u HF_DATASETS_OFFLINE -u TRANSFORMERS_OFFLINE CUDA_VISIBL
 
 ## 한 번에 실행
 
-Linux에서 변경사항이 커밋된 체크아웃으로 실행합니다. Bash, GNU time, `setsid`, `ss`, `curl`, `nvidia-smi`가 필요합니다. 새 출력 폴더의 부모 폴더는 있어야 하고, 출력 폴더 자체와 TCP 포트 8080은 비어 있어야 합니다. 경로 두 개에는 기존 설치된 실행 파일과 실제 GGUF 파일을 지정합니다.
+Linux에서 변경사항이 커밋된 체크아웃으로 실행합니다. Bash, GNU time, `setsid`, `ss`, `curl`, `nvidia-smi`가 필요합니다. 새 출력 폴더의 부모만 미리 만들고 TCP 포트 8080을 비워 둡니다. 경로 두 개에는 기존 설치된 실행 파일과 실제 GGUF 파일을 지정합니다.
 
-같은 노드에서 간 패널이 기존 70B 서비스를 사용했다면 서비스 관리자가 포트와 GPU를 반환한 뒤 시작합니다. 반환되지 않았으면 승인된 별도 작업에서 실행합니다. 실행기가 관리하는 서버는 이 실험에서 직접 시작한 프로세스입니다.
+같은 노드에서는 간 패널 suite가 끝나 포트와 GPU를 반환한 뒤 시작합니다. 다른 서비스가 사용 중이면 관리자가 반환하도록 요청하거나 승인된 별도 작업에서 실행합니다. 아래 혈액 패널 명령은 [간 패널과 같은 런처](run_biodex_suite.sh)에 혈액 패널을 지정합니다.
 
 ```bash
 export EMBED_GPU_UUID='GPU-...'  # 작업에 배정된 실제 전체 UUID
@@ -57,9 +57,9 @@ bash benchmarks/biodex/run_haematologic_suite.sh \
 | 4. BioLORD 정렬 + 조기 종료 | BioLORD test 점수 생성 → 새 LLM 판정·저장 | `experiment4_workflow/total_wall_s.txt` |
 | 5. BioLORD + 보수적 pruning | 준비는 BioLORD validation 점수 생성과 임계값 확정. Test는 새 BioLORD test 점수 생성, 생략·새 LLM 판정·저장 | `experiment5_conservative_workflow/preparation_wall_s.txt` · `test_wall_s.txt` |
 
-**1~5번은 test 처리 시간으로 비교합니다.** 1~4번은 기존 외부 타이머 값을 사용합니다. 5번의 준비가 끝나면 같은 BioLORD와 같은 GPU로 새 test 점수를 계산하고, 고정한 임계값을 적용합니다. 준비와 test의 외부 실측값을 더해 5번의 최초 사용 비용을 보고합니다. 3~5번의 외부 시간에는 점수 파일 검증과 각 점수 생성 직후 70B 상태 확인도 포함합니다. 서버 기동과 구간 전환·종료 확인, 최초 다운로드·실행 전 입력 확인, 실측 후 replay·집계는 시간 밖입니다. 중단되면 집계 전에 결과 폴더를 보존합니다.
+**1~5번은 test 처리 시간으로 비교합니다.** 1~4번은 각 실행의 외부 타이머 값을 사용합니다. 5번의 준비가 끝나면 같은 BioLORD와 같은 GPU로 새 test 점수를 계산하고, 고정한 임계값을 적용합니다. 준비와 test의 외부 실측값을 더해 5번의 최초 사용 비용을 보고합니다. 3~5번의 외부 시간에는 점수 파일 검증과 각 점수 생성 직후 70B 상태 확인도 포함합니다. 서버 기동과 구간 전환·종료 확인, 최초 다운로드·실행 전 입력 확인, 실측 후 replay·집계는 시간 밖입니다. 중단되면 집계 전에 결과 폴더를 보존합니다.
 
-각 실행은 별도 프로세스·체크포인트·점수 파일을 사용합니다. 70B 서버의 이전 요청 KV 캐시도 새 프로세스에 넘어가지 않습니다. 미리 준비한 모델·데이터 파일과 OS 파일 캐시는 같은 장비에서 공유되므로 디스크 캐시나 온도 변동까지 통제하는 측정은 아닙니다. 간 패널은 3→4→5→1→2를 단일 서버 프로세스로 실행했습니다. **새 혈액 패널 안의 실측 시간을 직접 비교하고, 간 패널과의 절대 시간 차이는 참고값으로 표시합니다.**
+각 실행은 별도 프로세스·체크포인트·점수 파일을 사용합니다. 이전 70B의 요청 KV 캐시는 실험 간 공유하지 않습니다. 미리 준비한 모델·데이터와 OS 파일 캐시는 공유됩니다. 새 간 패널도 같은 절차로 측정합니다. 패널별 개선율은 각 패널 안에서 비교합니다. 패널 간 절대 시간에는 반응 라벨과 판정 결과 차이도 반영됩니다. [간 패널의 이전 측정](HISTORICAL_70B_RESULTS.ko.md)
 
 모두 끝나면 `comparison.json`에서 다섯 live 결과의 `lm_calls`, `vs_labels`, `vs_join_full`, `test_wall_s`를 읽습니다. 5번은 `preparation_wall_s`와 `first_use_wall_s`도 함께 확인합니다. `total_wall_s`는 `first_use_wall_s`와 같은 값입니다. 1~4번의 별도 준비 비용은 `0`, 두 replay의 시간 필드는 모두 `null`입니다. `completed_experiments.log`의 완료 순서와 `missing_experiments=[]`를 확인합니다. 5번에서 생략된 정답 양성은 `experiment5_conservative/summary.json`의 `n_positive_pruned`에서 확인합니다. 실행 로그와 5번 workflow의 `preparation.log`에서 실패를, LLM 로그에서 입력 잘림을, 점수 로그에서 `null_scores`를 확인합니다.
 

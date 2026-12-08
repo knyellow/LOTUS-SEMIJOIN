@@ -759,6 +759,7 @@ def add_wall_times(results: list[dict], root: Path, *, panel: str) -> None:
     completion_log = root / "completed_experiments.log"
     completed = set(completion_log.read_text(encoding="utf-8").splitlines()) if completion_log.is_file() else set()
     stack_overflow = panel == "stackoverflow"
+    managed_suite = panel != "liver" or (root / "server_command.txt").is_file()
     seen = set()
     for row in results:
         preparation = test = first_use = None
@@ -791,7 +792,7 @@ def add_wall_times(results: list[dict], root: Path, *, panel: str) -> None:
                     status.get("experiment"), status.get("status"), status.get("exit_code")
                 ) != (number, "complete", 0):
                     raise ValueError(f"Timing requires a completed workflow: {status_path}")
-            if (stack_overflow or panel == "haematologic" or number <= 2) and f"experiment{number} completed" not in completed:
+            if (managed_suite or number <= 2) and f"experiment{number} completed" not in completed:
                 raise ValueError(f"Timing requires experiment {number} completion in {completion_log}")
             first_use = round(preparation + test, 2)
         row.update(preparation_wall_s=preparation, test_wall_s=test,

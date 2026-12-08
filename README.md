@@ -152,13 +152,13 @@ For more, you can checkout the official [docs](https://lotus-ai.readthedocs.io/e
 
 ## BioDEX semi-join experiments (팀 프로젝트)
 
-기존 조기 종료 실행기에 E5·BioLORD의 라벨 정렬과 논문 단위 negative pruning을 연결합니다. 70B LLM은 기존 GPU 설정을 유지하고, 임베딩은 `EMBED_GPU_UUID`로 지정한 GPU 한 장에서 시험 후 실행합니다. 같은 초록 조각과 기존 본문 앞 8,000자를 사용합니다. 새 실측은 3→4→5 각 1회입니다. 각 실험의 test를 점수 생성부터 독립 측정하고, 5번은 validation·임계값 준비 시간도 따로 재서 최초 사용 비용을 함께 보고합니다.
+기존 조기 종료 실행기에 E5·BioLORD 라벨 정렬과 논문 단위 negative pruning을 연결합니다. 간 패널 실측은 1→2→3→4→5 순서로 진행하며 실험마다 같은 설정의 70B GPU 서버를 새로 시작합니다. 1·2번은 기존 판정 경로를 사용하고, 3~5번 점수는 `EMBED_GPU_UUID`로 지정한 GPU에서 독립 계산합니다. 5번은 validation·임계값 준비와 test를 따로 재고 최초 사용 비용도 보고합니다.
 
 | 읽을 문서 | 확인할 내용 |
 |---|---|
-| [서버 AI 실행 요청](benchmarks/biodex/SERVER_AI_EXPERIMENT_PROMPT.ko.md) | 다른 AI에 전달할 준비·3→4→5·분석·백업 지시문 |
-| [실험 개요](benchmarks/biodex/README.md) | 비교할 세 방법과 확정한 범위 |
-| [서버 실행 절차](benchmarks/biodex/NEGATIVE_PRUNING_RUNBOOK.ko.md) | 준비·실행·집계·시간 확인·재개 명령 |
+| [서버 AI 실행 요청](benchmarks/biodex/SERVER_AI_EXPERIMENT_PROMPT.ko.md) | 다른 AI에 전달할 준비·1→2→3→4→5·분석·백업 지시문 |
+| [실험 개요](benchmarks/biodex/README.md) | 다섯 실험과 측정 범위 |
+| [서버 실행 절차](benchmarks/biodex/NEGATIVE_PRUNING_RUNBOOK.ko.md) | 준비·실행·집계·시간 확인·중단 시 처리 |
 | [코드와 설계 설명](benchmarks/biodex/NEGATIVE_PRUNING_GUIDE.ko.md) | 구현 흐름, 선택 이유, 지표 해석 |
 | [기존 70B 기록](benchmarks/biodex/HISTORICAL_70B_RESULTS.ko.md) | 과거 1·2번 수치의 출처와 비교 한계 |
 

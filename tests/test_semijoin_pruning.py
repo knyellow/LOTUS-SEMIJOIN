@@ -82,9 +82,9 @@ class TestSemijoinPruning(unittest.TestCase):
             },
         }
 
-    def report_fixture(self, root, *, timed=False):
+    def report_fixture(self, root, *, timed=False, panel="test"):
         baseline = load_baseline()
-        baseline.REACTION_SET, baseline.REACTION_SETS = "test", {"test": ["A", "B"]}
+        baseline.REACTION_SET, baseline.REACTION_SETS = panel, {panel: ["A", "B"]}
         articles = pd.DataFrame([
             {"_qid": 0, "patient_description": "first", "reactions_list": ["B"]},
             {"_qid": 1, "patient_description": "second", "reactions_list": ["A"]},
@@ -141,7 +141,7 @@ class TestSemijoinPruning(unittest.TestCase):
     def test_report_unifies_all_five_and_replay_without_lm_or_dataset(self):
         with tempfile.TemporaryDirectory() as directory, contextlib.redirect_stdout(io.StringIO()):
             root = Path(directory)
-            baseline, args = self.report_fixture(root, timed=True)
+            baseline, args = self.report_fixture(root, timed=True, panel="liver")
             source = args.baseline_summary.pop()
             combined = pruning.read_json(source)
             for experiment, method in enumerate(("join_full", "early_stop"), 1):
@@ -173,10 +173,13 @@ class TestSemijoinPruning(unittest.TestCase):
                     path = root / name
                     path.parent.mkdir(parents=True, exist_ok=True)
                     path.write_text(seconds + "\n", encoding="utf-8")
-                (root / "completed_experiments.log").write_text(
-                    "experiment1 completed\nexperiment2 completed\n", encoding="utf-8"
-                )
                 args.timing_root = root
+                (root / "server_command.txt").touch()
+                completion = root / "completed_experiments.log"
+                completion.write_text("experiment1 completed\nexperiment2 completed\n", encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "experiment 3 completion"):
+                    pruning.report(args)
+                completion.write_text("".join(f"experiment{i} completed\n" for i in range(1, 6)), encoding="utf-8")
                 before = {path: path.read_bytes() for path in root.rglob("*") if path.is_file()}
                 # Workstation environment defaults must not replace stored experiment conditions.
                 baseline.LLM_MODEL, baseline.PROMPT = "other-current-model", "other-current-prompt"
@@ -877,7 +880,7 @@ class TestSemijoinPruning(unittest.TestCase):
                     )
                 )
 
-    @unittest.skipUnless(importlib.util.find_spec("litellm"), "Real LOTUS dependencies are installed in CI.")
+    @unittest.skipUnless(importlib.util.find_spec("litellm"), "Requires installed LOTUS dependencies (litellm).")
     def test_real_lotus_pair_formatting_parsing_and_early_stop(self):
         from lotus.models import LM
         from lotus.types import LMOutput

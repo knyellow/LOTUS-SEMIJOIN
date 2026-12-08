@@ -1,5 +1,6 @@
 """Verify the two BioDEX panels against the input fingerprints from the liver run."""
 
+import argparse
 import json
 import sys
 from importlib.metadata import version
@@ -74,8 +75,9 @@ def verify_scores(scores: dict, model: str, split: str, device: str = "cpu", *, 
 
 
 def verify_environment() -> None:
-    import lotus
     import torch
+
+    import lotus
 
     if Path(lotus.__file__).resolve().parent != Path(__file__).resolve().parents[2] / "lotus":
         raise ValueError("Install LOTUS from this checkout with python -m pip install --no-deps -e .")
@@ -90,20 +92,27 @@ def verify_environment() -> None:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--panel", choices=REACTION_SETS, default="haematologic")
+    panel = parser.parse_args().panel
+
     from lotus.models import SentenceTransformersRM
 
     verify_environment()
     if TRUNCATION_LIMIT != 8000:
         raise ValueError("The LLM input limit differs from the liver experiment.")
     for split, (count, positives, input_hash, _) in SPLITS.items():
-        articles = load_articles(250 if split == "test" else None, split=split, include_abstract=True)
-        n_positive = sum(
-            bool(set(labels).intersection(REACTION_SETS["haematologic"])) for labels in articles["reactions_list"]
-        )
-        actual = (len(articles), n_positive, article_digest(articles))
-        if actual != (count, positives, input_hash):
-            raise ValueError(f"{split} differs from the expected input: {actual}")
-        print(json.dumps({"split": split, "n_articles": count, "n_positive": positives, "input_sha256": input_hash}))
+        gold_hash = GOLD_MATCHES_SHA256[split]
+        if panel == "liver":
+            positives, gold_hash = LIVER_GOLD[split]
+        articles = load_articles(count if split == "test" else None, split=split, include_abstract=True)
+        gold = [[i for i, label in enumerate(REACTION_SETS[panel]) if label in labels]
+                for labels in articles["reactions_list"]]
+        actual = (len(articles), sum(bool(row) for row in gold), article_digest(articles), digest(gold))
+        if actual != (count, positives, input_hash, gold_hash):
+            raise ValueError(f"{panel} {split} differs from the expected input: {actual}")
+        print(json.dumps({"panel": panel, "split": split, "n_articles": count, "n_positive": positives,
+                          "input_sha256": input_hash, "gold_matches_sha256": gold_hash}))
     for name, model in MODELS.items():
         rm = SentenceTransformersRM(model=model, device="cpu", normalize_embeddings=True)
         revision = rm.transformer[0].auto_model.config._commit_hash

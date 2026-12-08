@@ -3,7 +3,7 @@
 아래 내용을 서버에 연결된 AI에게 전달합니다. [GPU 실행·시간 측정 PR #9](https://github.com/knyellow/LOTUS-SEMIJOIN/pull/9) · [혈액 패널 실행 문서](HAEMATOLOGIC_RUNBOOK.ko.md)
 
 ```text
-실험에 사용할 커밋의 benchmarks/biodex/HAEMATOLOGIC_RUNBOOK.ko.md를 읽어줘. 깨끗한 별도 체크아웃을 준비하고 SHA를 기록해. 기존 70B GGUF·llama-server, 전용 GPU 4장, 포트 8080, Python 환경, BioDEX·E5·BioLORD 캐시, 결과·지속 백업 경로를 먼저 확인해. 같은 노드에서 간 패널의 70B가 포트나 GPU를 사용 중이면 관리자가 반환한 뒤 시작해. Stack Overflow와도 순차 실행해.
+실험에 사용할 커밋의 benchmarks/biodex/HAEMATOLOGIC_RUNBOOK.ko.md를 읽어줘. 깨끗한 별도 체크아웃을 준비하고 SHA를 기록해. 기존 70B GGUF·llama-server, 전용 GPU 4장, 포트 8080, Python 환경, BioDEX·E5·BioLORD 캐시, 결과·지속 백업 경로를 먼저 확인해. 같은 노드에서는 간 패널 suite가 끝나 포트와 GPU가 비었을 때 시작해. Stack Overflow와도 순차 실행해.
 
 본 실험은 GPU 전용이야. 같은 실험 노드에서 Llama 3.1 70B를 기존 GPU 4장에 올려둔 상태로 E5·BioLORD 임베딩도 GPU에서 계산해. 별도 배정 카드가 있으면 사용할 수 있고, 4장만 있으면 그중 여유가 있는 한 장을 시험해. 임베딩을 계산하는 동안에도 70B 서버를 켜 둬. 점수 생성 프로세스가 끝난 뒤 같은 서버로 LLM 판정을 시작해.
 

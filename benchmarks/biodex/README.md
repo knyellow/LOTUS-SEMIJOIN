@@ -10,11 +10,11 @@ BioDEX test 앞 250편에서 간손상 반응 10개 중 하나라도 논문에 �
 | 4 | 같은 초록 조각을 BioLORD로 채점하고, 3번과 같은 조기 종료 규칙을 사용합니다. |
 | 5 | Validation에서 임계값을 정한 뒤 새 test 점수로 논문을 생략하고 조기 종료합니다. 임계값 준비 시간과 test 처리 시간을 따로 잽니다. |
 
-**70B LLM 판정은 기존 GPU 설정을 유지하며, 임베딩은 사전 시험을 통과한 GPU 한 장에서 실행합니다.** `EMBED_GPU_UUID`로 고정한 GPU를 E5 test와 4번 BioLORD test, 5번 BioLORD validation·test에 모두 사용합니다. LLM은 세 실험 모두 기존 본문 앞 8,000자를 읽습니다. 3·4·5번은 test 경과시간을 비교하고, 5번은 임계값 준비와 test의 합도 최초 사용 비용으로 표시합니다. 5번 live는 보수적 정책 한 번이며, 실측 후 저장한 4번 판정으로 두 정책을 재생합니다. 1·2번은 과거 기록을 인용합니다.
+**새 간 패널 실측은 1→2→3→4→5입니다.** 각 실험은 같은 설정의 새 70B GPU 서버를 사용하고 LLM은 기존 본문 앞 8,000자를 읽습니다. 3~5번의 test·validation 점수는 사전 시험을 통과한 `EMBED_GPU_UUID`의 GPU에서 각각 새로 계산합니다. 5번은 보수적 정책으로 한 번 실측하고 준비와 test 시간도 따로 보고합니다. 두 정책의 replay는 4번 판정으로 수행합니다.
 
-- **[서버 AI 실행 요청](SERVER_AI_EXPERIMENT_PROMPT.ko.md)을 실험을 수행할 AI에게 전달합니다.** 준비부터 3→4→5 실행·결과 검증·백업까지 지시합니다.
+- **[서버 AI 실행 요청](SERVER_AI_EXPERIMENT_PROMPT.ko.md)을 실험을 수행할 AI에게 전달합니다.** 준비부터 1→2→3→4→5 실행·결과 검증·백업까지 지시합니다.
 - [실험 설계와 코드](NEGATIVE_PRUNING_GUIDE.ko.md)에서 초록을 나누는 기준, 임계값을 정하는 방법, 결과 지표를 확인합니다.
-- [서버 실행 절차](NEGATIVE_PRUNING_RUNBOOK.ko.md)에 환경 설정부터 3→4→5 실행, 재개, 결과 집계까지의 명령이 있습니다.
+- [서버 실행 절차](NEGATIVE_PRUNING_RUNBOOK.ko.md)에 환경 설정, 공통 런처, 실패 처리와 결과 집계가 있습니다.
 - [기존 70B 실험 기록](HISTORICAL_70B_RESULTS.ko.md)에 1·2번 호출 수·F1·경과시간의 출처와 비교 범위를 정리했습니다.
 
 <details>
@@ -22,7 +22,7 @@ BioDEX test 앞 250편에서 간손상 반응 10개 중 하나라도 논문에 �
 
 팀 semi-join 실험은 논문 단위 F1·recall과 함께 수락한 패널 라벨의 RP·P·R·F1@5·10·20을 집계합니다. 지표 해석과 기존 결과 재집계 방법은 [실행 문서](NEGATIVE_PRUNING_RUNBOOK.ko.md#품질-집계)에 있습니다. 아래의 원래 BioDEX 벤치마크는 다중 라벨 분류를 평가합니다.
 
-원문의 `requirements.txt`와 `biodex_results/Mar-17-25` 예시 자료는 현재 저장소에 없습니다. 아래는 당시 안내를 참고 기록으로 보존한 것이며, 팀의 3·4·5번 실험은 위 서버 실행 절차를 사용합니다.
+원문의 `requirements.txt`와 `biodex_results/Mar-17-25` 예시 자료는 현재 저장소에 없습니다. 아래는 당시 안내를 참고 기록으로 보존한 것이며, 팀의 1~5번 실험은 위 서버 실행 절차를 사용합니다.
 
 Instructions for running biodex pipeline:
 
