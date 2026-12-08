@@ -33,7 +33,7 @@ Validation에서 잘린 5개도 양쪽 입력 범위는 같습니다. Test에 `m
 
 간 패널 실측과 같은 **Llama 3.1 70B Instruct Q4_K_M**, llama.cpp b13004, V100-SXM2 16GB 4장, 8개 슬롯, 65,536 전체 context를 사용합니다. LLM temperature 0, 최대 출력 256토큰, 배치·조기 종료 워커 8, 단일 shard, Full Join 10질문 청크를 유지합니다. E5는 이전 revision·tokenizer를 검증하고 CPU에서 계산합니다. 기존 1·2번과 같이 baseline 실행기의 CPU E5 초기화 비용도 외부 시간에 포함됩니다. 전체 [환경 목록](../biodex/HAEMATOLOGIC_RUNBOOK.ko.md#실행-전-확인)에 맞춘 가상환경에서 저장소를 editable로 설치하고 E5를 캐시에 준비합니다. Stack Overflow 점수는 BioLORD 캐시를 요구하지 않습니다.
 
-PR #6의 head 커밋을 깨끗한 별도 체크아웃에 둡니다. 그 위치에서 아래 명령을 실행합니다. 두 벤치마크가 같은 로컬 포트와 GPU를 사용하므로 전용 노드에서 순차 실행합니다. 실측 도중 동일 가상환경의 editable 설치를 다른 체크아웃으로 바꾸면 안 됩니다.
+실험에 사용할 `main` 커밋을 깨끗한 별도 체크아웃에 둡니다. 그 위치에서 아래 명령을 실행합니다. 두 벤치마크가 같은 로컬 포트와 GPU를 사용하므로 전용 노드에서 순차 실행합니다. 실측 도중 동일 가상환경의 editable 설치를 다른 체크아웃으로 바꾸면 안 됩니다.
 
 ```bash
 python -m pip install --no-deps -e .
@@ -58,6 +58,54 @@ bash benchmarks/stackoverflow/run_suite.sh \
 ```
 
 실험마다 70B 서버와 Python 프로세스를 새로 시작합니다. 2번은 1번의 체크포인트를 읽지 않고, 5번은 3번의 E5 test 점수를 읽지 않습니다. 각 외부 타이머는 지원 계산부터 결과 저장까지 포함합니다. 3·5번은 점수 파일과 입력·정답을 대조하는 시간도 포함합니다. 서버 기동과 상태 확인, 파일 다운로드와 실행 전 원자료 감사, 사후 집계는 시간 밖입니다. 같은 서버의 OS 파일 캐시와 부하 변동은 남습니다. 기존 간 패널은 3→4→5→1→2를 한 서버 프로세스로 진행했으므로, 두 벤치마크의 절대 시간 차이는 참고값으로 다룹니다.
+
+## GPU 임베딩 시간 별도 측정
+
+본 실험의 E5 점수 생성 장치가 CPU였다면 1·2·3·5번 종료 직후, 이 suite의 70B 서버가 모두 내려간 상태에서 아래 명령을 실행합니다. 같은 체크아웃·Python 환경·고정 E5 캐시와 본 실험에서 만든 `input/input.json`을 사용합니다. 할당된 빈 GPU 한 장에서 test 점수를 3번용과 5번용으로 각각 계산하고, 5번의 validation 전체도 계산합니다. 이 단계는 점수 생성과 임계값 보정만 수행합니다.
+
+```bash
+export STACK_RESULTS='/absolute/path/to/stack_results'
+export GPU_UUID='GPU-...'                         # 작업에 할당된 빈 GPU UUID
+export GPU_RESULTS='/absolute/path/to/new_stack_gpu_score_run'
+(
+  set -euo pipefail
+  cd benchmarks  # 저장소 루트에서 시작
+  unset PYTHONOPTIMIZE PROMPT
+  export STACK_INPUT="$STACK_RESULTS/input/input.json"
+  export HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1
+  test -s "$STACK_INPUT"
+  mkdir -- "$GPU_RESULTS"
+  nvidia-smi --id="$GPU_UUID" \
+    --query-gpu=uuid,name,driver_version,memory.total,memory.free --format=csv > "$GPU_RESULTS/gpu.csv"
+  gpu_processes="$(nvidia-smi --id="$GPU_UUID" --query-compute-apps=pid --format=csv,noheader,nounits)"
+  if [[ -n "$gpu_processes" ]]; then
+    printf '선택한 GPU를 사용하는 프로세스가 있습니다.\n' >&2
+    exit 1
+  fi
+  env CUDA_VISIBLE_DEVICES="$GPU_UUID" python -c \
+    'import torch; assert torch.cuda.is_available() and torch.cuda.device_count() == 1; print(torch.cuda.get_device_name(0))' \
+    > "$GPU_RESULTS/cuda_check.log" 2>&1
+
+  score_gpu() {
+    local split="$1" name="$2"
+    shift 2
+    /usr/bin/time -f '%e' -o "$GPU_RESULTS/${name}_wall_s.txt" \
+      env CUDA_VISIBLE_DEVICES="$GPU_UUID" python -m stackoverflow.semijoin score \
+      --model e5 --split "$split" --device cuda:0 "$@" \
+      --output "$GPU_RESULTS/$name.json" > "$GPU_RESULTS/$name.log" 2>&1
+  }
+
+  score_gpu test test_e5 --n-articles 250
+  score_gpu validation validation_e5
+  python -m stackoverflow.semijoin calibrate "$GPU_RESULTS/validation_e5.json" \
+    --output "$GPU_RESULTS/thresholds.json" > "$GPU_RESULTS/calibration.log" 2>&1
+  score_gpu test test_e5_exp5 --n-articles 250
+)
+```
+
+CPU 본 실험과 GPU 보조 폴더에서 이름이 같은 `test_e5_wall_s.txt`, `validation_e5_wall_s.txt`, `test_e5_exp5_wall_s.txt`를 비교합니다. 이 값은 점수 생성 명령의 시작부터 JSON 저장과 종료까지 잰 시간입니다. JSON의 내부 `embedding_time_s`는 별도로 기록하며, GPU 임계값 보정도 점수 생성 타이머 밖에서 수행합니다.
+
+대응하는 CPU·GPU JSON의 입력·조각 해시, E5 revision·tokenizer, 태그, 질문 ID와 정답을 대조합니다. GPU 파일의 `embedding_device`는 `cuda:0`이어야 합니다. `null_scores`와 최대 점수 차이, `ordering()` 기준으로 태그 순서가 바뀐 질문 수, 두 장치의 개별 보수적 임계값으로 5번에서 생략한 질문 ID를 기록합니다. 순서와 5번의 생략 결과가 같으면 대응하는 점수 생성 시간을 대입한 전체 시간은 **추정치**로 표시합니다. 비교 결과와 GPU 폴더 전체를 본 실험 결과와 함께 보관합니다. 빈 GPU나 CUDA를 사용할 수 없으면 사유와 로그를 보존합니다.
 
 ## 결과 확인과 백업
 
