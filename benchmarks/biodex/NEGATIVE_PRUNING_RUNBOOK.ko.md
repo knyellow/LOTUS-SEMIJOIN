@@ -429,7 +429,13 @@ python semijoin_pruning.py report --scores "$R/test_biolord.json" \
   --output "$R/comparison.json"
 ```
 
-보고서는 3 live·2 replay 행이며 `missing_experiments=[1,2]`, `vs_join_full=null`이 정상입니다. 과거 선택 CSV가 없어 1번과의 논문별 일치도는 계산하지 않습니다. 논문 단위 TP·FP·FN·precision·recall·F1은 `results[].vs_labels`에서 읽습니다.
+위 예시의 보고서는 3 live·2 replay 행을 만들고, `missing_experiments=[1,2]`, `vs_join_full=null`을 표시합니다. 1·2번 보관본도 집계하려면 각 `summary_full.json`·`summary_early.json`을 `--baseline-summary`로 추가하고, 요약 파일 옆에 `join_full_join.csv`·`early_stop_join.csv`를 둡니다. 선택 CSV도 있으면 ID를 대조합니다. 논문 단위 TP·FP·FN·precision·recall·F1은 `results[].vs_labels`에서 읽습니다.
+
+**수락 라벨의 RP·P·R·F1@5·10·20**은 `results[].panel_label_topk`에 있습니다. 예를 들어 `panel_label_topk["5"].f1`은 라벨 F1@5입니다. 기존 `panel_label_rank_precision`에서도 같은 RP 값을 읽을 수 있습니다.
+
+패널 정답이 있는 문서마다 상위 K개의 수락 라벨 중 정답을 맞힌 수를 셉니다. Precision은 K, recall은 패널 정답 라벨 수, RP는 두 분모 중 작은 값으로 나눕니다. F1은 **문서마다** precision과 recall의 조화평균을 구한 뒤 평균합니다. 1번은 수락 라벨을 고정 후보 순서로 놓고, 조기 종료 실험은 첫 수락 라벨 하나를 사용합니다. 수락이 없거나 pruning으로 생략된 양성은 0점입니다. 1·2번의 라벨별 CSV가 없거나 패널 양성이 없으면 `null`입니다.
+
+후보가 10개라 @10과 @20에서 보는 라벨은 같습니다. RP와 recall은 같고, precision과 F1은 분모가 커져 낮아질 수 있습니다. 전체 문서의 선택 품질과 오탐은 `vs_labels`에서 확인합니다. [LOTUS BioDEX 다중 라벨 실험](https://www.vldb.org/pvldb/vol18/p4171-patel.pdf#page=9)
 
 각 live/replay는 자기 원본 점수 **전체 해시**를 검증합니다. 4·5번 간 비교에서는 독립 재계산으로 달라지는 `embedding_time_s`만 제외하고 입력·모델·조각·라벨·장치·실제 점수·gold가 같아야 합니다. 실제 점수가 미세하게라도 다르면 보고서가 거부합니다. 두 결과를 보존해 원인과 정렬·두 threshold의 gate 결정을 확인하세요. 허용 오차를 임의로 넣거나 5번 파일을 4번 파일로 바꿔 통과시키지 않습니다.
 

@@ -139,6 +139,14 @@ class TestSemijoinPruning(unittest.TestCase):
             root = Path(directory)
             baseline, args = self.report_fixture(root)
             args.replay = [root / "replay.json"]
+            for summary_path in args.baseline_summary:
+                for method in pruning.read_json(summary_path)["runs"]:
+                    pairs = "0,B\n" if method == "join_full" else ""
+                    (summary_path.parent / f"{method}_join.csv").write_text(
+                        f"_qid,reaction\n{pairs}2,A\n0,A\n", encoding="utf-8"
+                    )
+                    if method == "early_stop":
+                        (summary_path.parent / "early_stop_semi.csv").unlink()
             with patch.dict(sys.modules, {"semijoin_baseline": baseline}):
                 pruning.replay(SimpleNamespace(scores=args.scores, source_dir=root / "run4", threshold=0.7,
                                                calibration=None, output=args.replay[0]))
@@ -154,6 +162,16 @@ class TestSemijoinPruning(unittest.TestCase):
             self.assertEqual([row["lm_calls"] for row in rows], [6, 4, 5, 4, 1, 1])
             self.assertEqual([row["n_selected"] for row in rows], [2, 2, 2, 2, 1, 1])
             self.assertEqual(rows[0]["vs_labels"]["f1"], 0.5)
+            self.assertEqual(
+                [row["panel_label_rank_precision"] for row in rows],
+                [dict(rp_at_5=value, rp_at_10=value, rp_at_20=value) for value in (0.5, 0.0, 0.5, 0.5, 0.5, 0.5)],
+            )
+            expected_hit = dict(rank_precision=0.5, precision=0.1, recall=0.5, f1=0.1667)
+            expected_miss = dict(rank_precision=0.0, precision=0.0, recall=0.0, f1=0.0)
+            self.assertEqual(
+                [row["panel_label_topk"]["5"] for row in rows],
+                [expected_hit, expected_miss, expected_hit, expected_hit, expected_hit, expected_hit],
+            )
             self.assertEqual(rows[4]["vs_labels"], dict(tp=1, fp=0, fn=1, n_pred=1,
                                                       precision=1.0, recall=0.5, f1=0.6667))
             self.assertEqual(rows[3]["vs_join_full"]["f1"], 1.0)
@@ -164,6 +182,27 @@ class TestSemijoinPruning(unittest.TestCase):
             baseline.configure.assert_not_called()
             baseline.load_articles.assert_not_called()
             baseline.pairwise_join.assert_not_called()
+
+    def test_panel_topk_averages_per_document_scores_and_uses_fixed_precision_denominator(self):
+        gold = {0: {1, 7}, 1: {3}}
+        label_index = {f"label{index}": index for index in range(10)}
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "join_full_join.csv"
+            rows = [f"0,{label}" for label in reversed(label_index)] + ["1,label3", "2,label0"]
+            path.write_text("_qid,reaction\n" + "\n".join(rows) + "\n", encoding="utf-8")
+            ranked = pruning.read_baseline_ranked_labels(path, {0, 1, 2}, label_index, 12, single_witness=False)
+        self.assertEqual(
+            pruning.panel_topk_metrics(gold, ranked),
+            {"5": dict(rank_precision=0.75, precision=0.2, recall=0.75, f1=0.3095),
+             "10": dict(rank_precision=1.0, precision=0.15, recall=1.0, f1=0.2576),
+             "20": dict(rank_precision=1.0, precision=0.075, recall=1.0, f1=0.1385)},
+        )
+        self.assertEqual(
+            pruning.panel_topk_metrics(gold, {}),
+            {str(k): dict(rank_precision=0.0, precision=0.0, recall=0.0, f1=0.0) for k in (5, 10, 20)},
+        )
+        self.assertIsNone(pruning.panel_topk_metrics({}, ranked))
+        self.assertIsNone(pruning.panel_topk_metrics(gold, None))
 
     def test_report_missing_full_is_null_but_valid_empty_full_is_measured(self):
         with tempfile.TemporaryDirectory() as directory, contextlib.redirect_stdout(io.StringIO()):
@@ -188,9 +227,11 @@ class TestSemijoinPruning(unittest.TestCase):
                 self.assertEqual(result["results"][0]["n_selected"], 0)
                 self.assertTrue(all(row["vs_join_full"]["f1"] == 0.0 for row in result["results"]))
                 self.assertTrue(all(row["vs_join_full"] is not None for row in result["results"]))
+                self.assertIsNone(result["results"][0]["panel_label_rank_precision"])
+                self.assertIsNone(result["results"][0]["panel_label_topk"])
 
     def test_report_rejects_stale_csv_and_incomplete_or_mixed_artifacts(self):
-        for problem in ("count", "ids", "metrics", "progress", "gold", "replay", "binding"):
+        for problem in ("count", "ids", "metrics", "pair_count", "pair_label", "progress", "gold", "replay", "binding"):
             with self.subTest(problem=problem), tempfile.TemporaryDirectory() as directory:
                 with contextlib.redirect_stdout(io.StringIO()):
                     root = Path(directory)
@@ -204,6 +245,13 @@ class TestSemijoinPruning(unittest.TestCase):
                         (summary_path.parent / "join_full_semi.csv").write_text("_qid,title\n99,outside\n", encoding="utf-8")
                     elif problem == "metrics":
                         (summary_path.parent / "join_full_semi.csv").write_text("_qid,title\n0,a\n1,b\n", encoding="utf-8")
+                    elif problem in ("pair_count", "pair_label"):
+                        summary["runs"]["join_full"]["join_rows"] = 3
+                        pruning.save_json(summary_path, summary)
+                        label = "A" if problem == "pair_count" else "unknown"
+                        (summary_path.parent / "join_full_join.csv").write_text(
+                            f"_qid,reaction\n0,A\n2,{label}\n", encoding="utf-8"
+                        )
                     elif problem == "progress":
                         (root / "run4/progress.jsonl").write_text("", encoding="utf-8")
                     elif problem == "gold":

@@ -14,7 +14,7 @@ Semi-join은 각 논문에 대해 **조건을 만족하는 라벨이 하나라�
 | **4: BioLORD 정렬** | 같은 초록 조각을 BioLORD로 점수화합니다. | E5보다 witness를 앞에서 찾는지 |
 | **5: BioLORD + pruning** | 자체 validation 보정·test 점수 생성 후 낮은 점수 논문을 생략합니다. | 준비 비용을 포함한 추가 절감과 정답 누락의 교환 |
 
-**새 실측은 3→4→5 각 1회, 총 3회입니다.** 기존 70B 1·2번 수치는 별도 표로 인용합니다. 원본 선택 CSV가 없어 새 결과와의 `vs_join_full`은 계산하지 않습니다. 3·4·5번은 점수 생성부터 독립 실행합니다. 5번의 validation·보정도 전체 시간에 포함하고, 실측 후 두 threshold의 replay는 추가 LLM 호출 없이 별도 수행합니다.
+**새 실측은 3→4→5 각 1회, 총 3회입니다.** 기존 70B 1·2번의 원본을 확보한 경우 같은 보고서에 집계할 수 있습니다. 3·4·5번은 점수 생성부터 독립 실행합니다. 5번의 validation·보정도 전체 시간에 포함하고, 실측 후 두 threshold의 replay는 추가 LLM 호출 없이 별도 수행합니다.
 
 3·4번은 같은 pair 판정이 주어지면 순서만 바꿔도 선택 결과가 같습니다. 5번은 논문을 생략하므로 결과를 바꿀 수 있는 근사 최적화입니다. 실제 live 실행은 LLM 판정 변동이 있을 수 있어 품질도 함께 측정합니다.
 
@@ -222,9 +222,10 @@ threshold = finite_positive_scores[
 | 전체·gold 양성·선택 논문 수 | `n_articles`, `n_positive`, `n_selected` | `results[]`의 같은 이름 | 중복을 제거한 논문 단위 개수 |
 | LLM 호출 수 | `lm_calls` | `results[].lm_calls`, `lm_calls_kind` | 논리적 pair 판정 수. HTTP 재시도·토큰 수와 다릅니다. |
 | 정답 기준 P/R/F1 | `precision`, `recall`, `f1`, `tp`, `fp`, `fn` | `results[].vs_labels` | 같은 전체 test 정답 기준 |
-| Full Join 기준 일치도 | 실측 summary에 자동 출력 없음 | `results[].vs_join_full` | 이번에는 과거 선택 ID가 없어 `null` |
+| 후보 라벨 RP·P·R·F1@5·10·20 | — | `results[].panel_label_topk` | 패널 정답이 있는 문서별 수락 라벨의 품질을 평균 |
+| Full Join 기준 일치도 | 실측 summary에 자동 출력 없음 | `results[].vs_join_full` | 1번 선택 ID를 읽어 비교하며, 1번을 제공하지 않으면 `null` |
 
-품질은 **논문 선택의 정확도**입니다. Gold 양성 논문을 선택하면 TP이며, LLM이 지목한 개별 라벨의 정확도는 아닙니다. 5번이 생략한 양성도 전체 분모에서 FN으로 남습니다. 과거 1·2번은 보고된 호출 수·F1·외부 시간만 별도 표에 인용합니다.
+논문 단위 품질에서 gold 양성 논문을 선택하면 TP입니다. 라벨 top-k는 수락한 개별 라벨도 정답인지 확인합니다. 5번이 생략한 양성은 논문 단위 FN과 라벨 지표의 0점으로 집계됩니다. [top-k 정의와 1·2번 재집계 방법](NEGATIVE_PRUNING_RUNBOOK.ko.md#품질-집계)
 
 실측·replay의 `summary`는 반올림하지 않은 비율을 저장하고, 공통 `report.results[].vs_labels`는 기존 `prf()`로 소수 넷째 자리까지 반올림합니다. 최종 비교표의 품질은 공통 report 값으로 맞추고, 정수 TP·FP·FN은 그대로 비교합니다.
 
@@ -283,4 +284,4 @@ net_fn_change = additional_fn - new_tp_in_5
 
 </details>
 
-토큰 수·HTTP 재시도 수·parser 실패율·RP@5/10은 공통 출력이 아닙니다. 인접 upstream JoinAndRerank의 RP@K와 이 semi-join 지표를 섞지 않습니다. 실제 GPU 시간·모델 효과·품질은 서버 결과로 확인해야 하며 자동 테스트가 이를 대신하지는 않습니다.
+토큰 수·HTTP 재시도 수·parser 실패율은 공통 출력에 포함되지 않습니다. 실제 GPU 시간·모델 효과·품질은 서버 결과로 확인합니다.

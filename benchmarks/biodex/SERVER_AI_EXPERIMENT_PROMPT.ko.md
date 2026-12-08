@@ -85,6 +85,7 @@ cat "$R/experiment5_conservative_workflow/status.json"
 | 보고할 값 | 읽을 위치·주의 |
 |---|---|
 | 논문 단위 품질·선택 수 | `comparison.json`의 `results[].vs_labels` TP/FP/FN/precision/recall/f1, `results[].n_selected` |
+| 수락 후보 라벨 RP·P·R·F1@5·10·20 | `comparison.json`의 `results[].panel_label_topk`. Precision은 분모 K 고정, F1은 패널 양성 문서별 점수를 평균합니다. |
 | 논리 LLM 비용 | `lm_calls`. HTTP 재시도·토큰 수와 다릅니다. Replay는 모의 비용이며 추가 실제 호출 0회 |
 | 순서 효과 | 첫 gold 순위와 첫 LLM 수락 순위를 구분. 미매칭 K회·생략 0회를 순위로 넣지 않으며 LLM 비교는 공통 ID·편수 표시 |
 | Pruning 손실 | Live `summary.json` 또는 replay JSON의 `summary`에서 `n_positive_pruned`·`positive_retention`, 공통 `results[].vs_labels`에서 recall·f1을 읽음. 4번만 찾은 정답 수와 live 5번이 새로 찾은 정답 수를 양쪽 `articles`의 선택 gold ID로 각각 계산해 FN 순변화와 구분. Replay/live를 구분 |
