@@ -125,6 +125,10 @@ class TestStackOverflowSemiJoin(unittest.TestCase):
         self.assertEqual(result["missing_experiments"], [])
         self.assertEqual([row["lm_calls"] for row in result["results"]], [20, 11, 11, 1, 1])
         self.assertTrue(all(row["vs_labels"]["f1"] == 1.0 for row in result["results"]))
+        self.assertEqual(
+            [row["panel_label_rank_precision"] for row in result["results"]],
+            [dict(rp_at_5=1.0, rp_at_10=1.0, rp_at_20=1.0)] * 5,
+        )
         self.assertEqual(proxy.read_json(report_args.output)["missing_experiments"], [5])
 
 

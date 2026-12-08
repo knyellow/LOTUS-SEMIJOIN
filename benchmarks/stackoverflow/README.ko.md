@@ -62,6 +62,7 @@ bash benchmarks/stackoverflow/run_suite.sh \
 ## 결과 확인과 백업
 
 - `completed_experiments.log`에 1·2·3·5번이 순서대로 있고, `comparison.json`의 `missing_experiments`가 빈 배열인지 확인합니다. `not_applicable_experiments=[4]`이며 두 replay의 `total_wall_s`는 null입니다.
+- `results[].panel_label_rank_precision`은 실제 수락 태그의 RP@5·10·20입니다. 1·2번의 라벨별 `*_join.csv`와 3·5번의 `articles.json`·test 점수 JSON을 보관하면 다시 집계할 수 있습니다. 후보가 10개라 RP@10과 RP@20은 같습니다. [공통 계산 기준](../biodex/NEGATIVE_PRUNING_RUNBOOK.ko.md#품질-집계)
 - 네 live 행의 `total_wall_s`, `lm_calls`, `vs_labels`, `vs_join_full`을 비교합니다. 5번에서 생략한 정답 양성 수는 `experiment5/summary.json`의 `n_positive_pruned`, 정책별 validation 보존율은 `thresholds.json`에서 확인합니다. 3번에서 찾았다가 5번의 gate 때문에 놓친 양성만 세려면 3번과 보수적 replay의 선택 양성 ID를 대조합니다.
 - `experiment*_server.log`에서 요청 오류·입력 잘림을, 점수 로그에서 `null_scores`를 확인합니다. 완료 표시가 없거나 실패하면 해당 단계의 로그와 지금까지 나온 결과를 보존합니다. 새로 실측할 때는 새 출력 폴더를 사용합니다.
 - 예약이 끝나기 전에 결과 폴더 전체를 지속 저장소에 보관하고 아카이브의 경로·SHA-256을 확인합니다. 서버가 종료되어도 읽을 수 있는 경로인지 확인합니다. 모델 파일·인증 정보는 백업에서 제외합니다. [백업 명령](../biodex/HAEMATOLOGIC_RUNBOOK.ko.md#결과-백업)
