@@ -683,22 +683,26 @@ def read_baseline_ranked_labels(
     return ranked
 
 
-def panel_rank_precision(
+def panel_topk_metrics(
     gold_by_id: dict[int, set[int]], ranked: dict[int, list[int]] | None
-) -> dict[str, float] | None:
-    """Macro RP over documents with at least one gold label in the candidate panel."""
+) -> dict[str, dict[str, float]] | None:
+    """Average per-document label metrics over the gold-positive documents."""
     if ranked is None or not gold_by_id:
         return None
-    return {
-        f"rp_at_{k}": round(
-            math.fsum(
-                len(gold.intersection(ranked.get(qid, [])[:k])) / min(k, len(gold)) for qid, gold in gold_by_id.items()
-            )
-            / len(gold_by_id),
-            4,
-        )
-        for k in (5, 10, 20)
-    }
+    n_documents = len(gold_by_id)
+    topk = {}
+    for k in (5, 10, 20):
+        counts = [
+            (len(gold.intersection(ranked.get(qid, [])[:k])), len(gold))
+            for qid, gold in gold_by_id.items()
+        ]
+        topk[str(k)] = {
+            "rank_precision": round(math.fsum(hits / min(k, total) for hits, total in counts) / n_documents, 4),
+            "precision": round(sum(hits for hits, _ in counts) / (k * n_documents), 4),
+            "recall": round(math.fsum(hits / total for hits, total in counts) / n_documents, 4),
+            "f1": round(math.fsum(2 * hits / (k + total) for hits, total in counts) / n_documents, 4),
+        }
+    return topk
 
 
 def report(args) -> None:
@@ -827,6 +831,7 @@ def report(args) -> None:
         calls = summary.get("lm_calls")
         if calls is not None and (type(calls) is not int or calls < 0):
             raise ValueError("LLM calls must be a nonnegative integer or absent.")
+        topk = panel_topk_metrics(gold_by_id, ranked)
         results.append({
             "experiment": experiment, "mode": mode, "source": str(source.resolve()), "threshold": threshold,
             "threshold_source": threshold_source,
@@ -835,7 +840,10 @@ def report(args) -> None:
             else "logical_pair_evaluations",
             "vs_labels": comparison_prf(pred, gold),
             "vs_join_full": comparison_prf(pred, full) if full is not None else None,
-            "panel_label_rank_precision": panel_rank_precision(gold_by_id, ranked),
+            "panel_label_topk": topk,
+            "panel_label_rank_precision": (
+                {f"rp_at_{k}": metrics["rank_precision"] for k, metrics in topk.items()} if topk is not None else None
+            ),
         })
 
     for experiment, (_, pred, summary, path, ranked) in sorted(historic.items()):
@@ -870,10 +878,11 @@ def report(args) -> None:
         "missing_experiments": sorted(set(range(1, 6)) - {row["experiment"] for row in results}),
         "baseline_comparison": comparison,
         "notes": [
-            "All precision/recall/F1 values are recomputed from article ID sets and rounded once to four decimals.",
+            "Article-level precision/recall/F1 values are recomputed from article ID sets and rounded to four decimals.",
             "vs_join_full is null when experiment 1 is not supplied; an empty supplied full result is not missing.",
-            "Panel label RP averages gold-positive documents, with Full Join labels in candidate order and one "
-            "accepted label at most for early stopping. Missing pair CSVs or no panel positives yield null.",
+            "Panel label top-k metrics average per-document scores over gold-positive documents. Precision divides by "
+            "K and F1 is computed before averaging. Full Join uses candidate order and early stopping returns at most "
+            "one accepted label. Missing pair CSVs or no panel positives yield null.",
             "Historical row IDs/counts do not prove identical source articles, prompts, weights, or server state.",
             "Timing is not standardized by this report; retain original scope-labelled timing artifacts.",
             "Replay LLM counts are simulated policy costs; aggregation and replay make no additional LLM calls.",
