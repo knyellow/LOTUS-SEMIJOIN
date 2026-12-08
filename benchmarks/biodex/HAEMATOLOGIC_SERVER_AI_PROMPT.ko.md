@@ -9,5 +9,7 @@ PR #5(https://github.com/knyellow/LOTUS-SEMIJOIN/pull/5)와 benchmarks/biodex/HA
 
 본 실험이 끝나고 70B가 종료되면, 빈 GPU 한 장에서 E5 test, 4번 BioLORD test, 5번 BioLORD validation·test의 점수 생성 시간만 각각 재줘. LLM은 다시 호출하지 마. CPU/GPU 시간을 표로 비교하고, 정렬이나 생략 대상이 달라졌는지도 알려줘. 빈 GPU가 없으면 보조 측정만 건너뛰고 이유를 기록해.
 
-결과 폴더와 로그를 예약 종료 뒤에도 접근 가능한 기존 저장소에 백업하고 아카이브 경로와 SHA-256을 알려줘. 중단되면 남은 로그와 결과부터 보존하고 보고해.
+실험이 끝나면 본 실험 결과 폴더 전체를 .tar.gz로 묶어줘. GPU 보조 측정 폴더가 따로 생겼으면 그 폴더도 통째로 묶어줘. tar -tzf로 1·2번의 라벨별 *_join.csv, 3~5번의 articles.json과 원본 test 점수 JSON, validation·threshold·replay·comparison 파일, 서버와 실험 로그·타이머가 들어갔는지 확인해줘. 각 실험의 요약과 생성된 진행 기록도 포함해줘. 나중에 이 원본으로 RP@K와 라벨 F1@K를 재계산할 수 있어야 해.
+
+예약이 끝난 뒤에도 내가 받을 수 있는 기존 저장소에 각 .tar.gz와 .tar.gz.sha256을 같이 복사하고, 내려받을 쪽에서 접근과 체크섬을 확인해줘. 마지막 답에는 내려받을 호스트, 두 파일의 절대경로, 파일 크기·SHA-256, VS Code Remote에서 받을 경로나 로컬 scp 명령을 적어줘. 종료 뒤에 접근 가능한 경로를 확보할 수 없으면 예약이 남아 있을 때 알려줘. 중단되면 같은 방식으로 남은 전체 결과를 보존하고 빠진 파일을 적어줘.
 ```

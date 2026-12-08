@@ -120,6 +120,8 @@ GPU UUID·장치 로그·네 점수 JSON·타이머·보정 파일·비교 결�
 
 예약 종료 전에 완료 또는 중단된 결과와 로그를 기존 지속 저장소로 복사합니다. 노드 예약이 끝나도 읽을 수 있는 위치를 사용합니다. 본 실험 폴더와 GPU 보조 측정 폴더가 분리되어 있다면 각각 아래 명령으로 보관합니다. 가중치 파일이나 인증 정보는 아카이브에 추가하지 않습니다.
 
+완료본에는 1·2번의 라벨별 `*_join.csv`, 실행한 각 proxy 실험의 `articles.json`과 test 점수 JSON, 보정·replay·비교 결과, 서버·실험 로그와 타이머가 있어야 합니다. 다운로드에 사용할 호스트에서 아카이브와 체크섬 파일을 읽을 수 있는지 예약 종료 전에 확인합니다. 전달할 때는 접근 가능한 호스트와 두 파일의 절대경로, 파일 크기·SHA-256, 실제 다운로드 방법을 함께 적습니다.
+
 ```bash
 (
   set -euo pipefail
@@ -130,6 +132,7 @@ GPU UUID·장치 로그·네 점수 JSON·타이머·보정 파일·비교 결�
   test ! -e "$archive" && test ! -L "$archive" &&
     test ! -e "$archive.sha256" && test ! -L "$archive.sha256" || exit 1
   tar -czf "$archive" -C "$(dirname "$RUN_DIR")" -- "$(basename "$RUN_DIR")"
+  tar -tzf "$archive"
   sha256sum -- "$archive" > "$archive.sha256"
   sha256sum -c -- "$archive.sha256"
 )
