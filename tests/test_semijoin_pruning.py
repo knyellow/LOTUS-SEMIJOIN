@@ -1061,7 +1061,8 @@ else:
 """, encoding="utf-8")
         python.chmod(0o755)
         self.env = dict(os.environ, R=str(self.root), BENCHMARK_DIR=str(BENCHMARK), REACTION_SET="liver",
-                        PROMPT="paper", N_ARTICLES="250", EMBED_DEVICE="cpu", EMBED_GPU_UUID="mock",
+                        PROMPT="paper", N_ARTICLES="250", EMBED_DEVICE="cuda:0",
+                        EMBED_GPU_UUID="GPU-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
                         PATH=str(self.root) + os.pathsep + os.environ["PATH"], FAIL_STAGE="", SEMIJOIN_TIMED_CHILD="")
 
     def launch(self, experiment, *args, **settings):
@@ -1087,13 +1088,13 @@ else:
                 self.assertGreaterEqual(float((self.root / f"{stage}_wall_s.txt").read_text()), 0)
                 self.assertTrue((self.root / f"{stage}.log").read_text().strip())
         self.assertEqual(self.calls(), [command.split() for command in [
-            "score --model e5 --split test --n-articles 250 --device cpu --output test_e5.json",
+            "score --model e5 --split test --n-articles 250 --device cuda:0 --output test_e5.json",
             "run test_e5.json --experiment 3 --output-dir experiment3",
-            "score --model biolord --split test --n-articles 250 --device cpu --output test_biolord.json",
+            "score --model biolord --split test --n-articles 250 --device cuda:0 --output test_biolord.json",
             "run test_biolord.json --experiment 4 --output-dir experiment4",
-            "score --model biolord --split validation --device cpu --output validation_biolord.json",
+            "score --model biolord --split validation --device cuda:0 --output validation_biolord.json",
             "calibrate validation_biolord.json --output thresholds.json",
-            "score --model biolord --split test --n-articles 250 --device cpu --output test_biolord_exp5.json",
+            "score --model biolord --split test --n-articles 250 --device cuda:0 --output test_biolord_exp5.json",
             "run test_biolord_exp5.json --experiment 5 --calibration thresholds.json --policy conservative "
             "--output-dir experiment5_conservative",
         ]])
@@ -1109,6 +1110,15 @@ else:
             self.assertEqual(call[call.index("--device") + 1], "cuda:0")
         visibility = [json.loads(line) for line in (self.root / "visibility.jsonl").read_text().splitlines()]
         self.assertEqual(visibility, [gpu, visible, gpu, visible])
+
+    def test_live_workflow_rejects_cpu_and_missing_uuid(self):
+        for settings in ({"EMBED_DEVICE": "cpu"}, {"EMBED_GPU_UUID": ""}):
+            with self.subTest(settings=settings):
+                result = self.launch(5, **settings)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("Live experiments require EMBED_DEVICE=cuda:0", result.stderr)
+                self.assertFalse((self.root / "calls.jsonl").exists())
+                self.assertFalse((self.root / "experiment5_conservative_workflow").exists())
 
     def test_failed_calibration_stops_following_stages_and_preserves_files(self):
         self.assertNotEqual(self.launch(3, N_ARTICLES="249").returncode, 0)

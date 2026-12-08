@@ -11,6 +11,10 @@ esac
 study_dir="$(cd "${2:?STUDY_DIR is required}" && pwd -P)"
 script="$(cd "$(dirname "$0")" && pwd -P)/$(basename "$0")"
 source "$study_dir/settings.sh"
+if [[ "${EMBED_DEVICE:-}" != cuda:0 || -z "${EMBED_GPU_UUID:-}" ]]; then
+  echo 'Live experiments require EMBED_DEVICE=cuda:0 and an assigned EMBED_GPU_UUID.' >&2
+  exit 2
+fi
 test "$(cd "$R" && pwd -P)" = "$study_dir"
 cd "$BENCHMARK_DIR"
 test "$(git rev-parse HEAD)" = "$(cat "$R/code_commit.txt")"

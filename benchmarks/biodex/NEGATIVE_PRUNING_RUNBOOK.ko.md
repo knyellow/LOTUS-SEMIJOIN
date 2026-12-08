@@ -57,7 +57,7 @@ cd benchmarks/biodex
 
 ### 모델 ID와 출력 위치 기록
 
-배포 설정에서 70B 가중치를 확인하고 **`LLM_MODEL`에 `hosted_vllm/<실제 모델 ID>`를 지정해 export합니다.** 기본 연결 주소는 `http://127.0.0.1:8080/v1`입니다. 다른 호스트의 서비스라면 `LLM_API_BASE`도 지정합니다. 인증이 필요하면 기존 `HOSTED_VLLM_API_KEY` 환경값을 사용합니다. 인증 정보는 endpoint나 보존 파일에 넣지 않습니다.
+70B 서버와 벤치마크를 같은 GPU 노드에서 실행합니다. 배포 설정에서 70B 가중치를 확인하고 **`LLM_MODEL`에 `hosted_vllm/<실제 모델 ID>`를 지정해 export합니다.** 기본 연결 주소는 `http://127.0.0.1:8080/v1`입니다. 인증이 필요하면 기존 `HOSTED_VLLM_API_KEY` 환경값을 사용합니다. 인증 정보는 endpoint나 보존 파일에 넣지 않습니다.
 
 각 live run에 적용할 서버 캐시 절차를 먼저 정합니다. 팀의 표준 초기화 절차를 쓴다면 `SERVER_CACHE_POLICY`에 그 내용을 기록합니다. 실행 중인 서비스를 그대로 쓰면 아래 기본값이 초기 KV 캐시 상태를 통제하지 않았음을 기록합니다. 아래 블록은 **이번 비교에 사용할 새 폴더 `R`을 한 번만** 만듭니다.
 
@@ -128,7 +128,14 @@ fresh() {
 }
 ```
 
-출력된 `Study directory`를 보관합니다. 70B가 실행되는 GPU 서버에서 `nvidia-smi`와 `nvidia-smi -L` 출력을 각각 `$R/llm_gpu_processes.txt`, `$R/gpu.txt`에 저장합니다. 클라이언트가 다른 호스트라면 해당 서버 출력을 가져옵니다. 아래 임베딩 점검은 **LLM 접속 주소가 아니라 실제 score 명령을 실행할 컴퓨터**에서 합니다.
+출력된 `Study directory`를 보관합니다. 실험 노드에서 70B 서버의 로컬 PID를 확인하고, 아래 출력에서 같은 PID가 GPU 메모리를 쓰는지 대조한 뒤 임베딩을 시험합니다.
+
+```bash
+nvidia-smi > "$R/llm_gpu_processes.txt"
+nvidia-smi -L > "$R/gpu.txt"
+nvidia-smi --query-compute-apps=pid,gpu_uuid,used_gpu_memory --format=csv,noheader,nounits \
+  > "$R/llm_gpu_compute_apps.csv"
+```
 
 ### 연결 점검 함수 등록
 
@@ -199,7 +206,7 @@ PY
 
 ### 임베딩 GPU 점검
 
-점수 생성 호스트에서 70B가 기동된 상태로 한 번 확인합니다. 같은 호스트라면 70B가 올라간 카드도 시험할 수 있습니다. 작업에 배정된 GPU 한 장의 **전체 UUID**를 고르고 기존 `CUDA_VISIBLE_DEVICES`를 유지합니다. 표준 사전 시험은 E5와 BioLORD를 별도 프로세스에서 실제 길이에 가까운 입력 64개로 실행하며, 실제 CUDA 장치와 메모리 기록을 남깁니다.
+70B가 같은 노드의 GPU에 올라간 상태에서 사전 시험을 합니다. 70B가 쓰는 카드의 여유 메모리나 별도 배정 카드를 사용할 수 있습니다. 작업에 배정된 GPU 한 장의 **전체 UUID**를 고르고 기존 `CUDA_VISIBLE_DEVICES`를 유지합니다. 표준 사전 시험은 E5와 BioLORD를 별도 프로세스에서 실제 길이에 가까운 입력 64개로 실행하며, 실제 CUDA 장치와 메모리 기록을 남깁니다.
 
 ```bash
 # benchmarks/biodex에서 실행합니다.
@@ -215,7 +222,7 @@ done >> "$R/settings.sh"
 declare -f check_embedding_context >> "$R/settings.sh"
 ```
 
-`cuda:0`은 선택한 물리 GPU 한 장만 보이는 **점수 생성 자식 프로세스의 번호**입니다. 70B 서버와 현재 셸은 원래 GPU 가시성을 유지합니다. 시험과 본 점수 생성은 임베딩 프로세스가 끝난 뒤 LLM 판정을 시작하는 순서입니다. UUID·가시성 오류나 CUDA 메모리 부족이 발생하면 실행을 중단하고 `embedding_allocation.log`, `embedding_probe_gpu_*.log`와 남은 결과를 보관합니다. 수정한 GPU 조건을 다시 시험할 때는 새 `R`을 사용합니다.
+`cuda:0`은 선택한 물리 GPU 한 장만 보이는 **점수 생성 자식 프로세스의 번호**입니다. 70B 서버는 점수 생성 내내 기존 GPU에 올라 있으며, 점수 생성이 끝난 뒤 LLM 판정을 받습니다. UUID·가시성 오류나 CUDA 메모리 부족이 발생하면 실행을 중단합니다. `embedding_allocation.log`, `embedding_probe_gpu_*.log`와 남은 결과를 보관하고 사용자 결정을 확인한 뒤 새 `R`에서 GPU 조건을 다시 시험합니다. 본 실험은 GPU로만 실행합니다.
 
 ## 실험별 전체 실행과 시간
 
