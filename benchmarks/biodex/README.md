@@ -20,7 +20,7 @@ BioDEX test 앞 250편에서 간손상 반응 10개 중 하나라도 논문에 �
 <details>
 <summary>기존 BioDEX Join·JoinAndRerank 파이프라인 안내</summary>
 
-팀 semi-join 실험은 논문 단위 F1·recall과 함께 수락한 패널 라벨의 RP@5·10·20을 집계합니다. 두 지표의 해석과 기존 결과 재집계 방법은 [실행 문서](NEGATIVE_PRUNING_RUNBOOK.ko.md#품질-집계)에 있습니다. 아래의 원래 BioDEX 벤치마크는 다중 라벨 분류를 평가합니다.
+팀 semi-join 실험은 논문 단위 F1·recall과 함께 수락한 패널 라벨의 RP·P·R·F1@5·10·20을 집계합니다. 지표 해석과 기존 결과 재집계 방법은 [실행 문서](NEGATIVE_PRUNING_RUNBOOK.ko.md#품질-집계)에 있습니다. 아래의 원래 BioDEX 벤치마크는 다중 라벨 분류를 평가합니다.
 
 원문의 `requirements.txt`와 `biodex_results/Mar-17-25` 예시 자료는 현재 저장소에 없습니다. 아래는 당시 안내를 참고 기록으로 보존한 것이며, 팀의 3·4·5번 실험은 위 서버 실행 절차를 사용합니다.
 
