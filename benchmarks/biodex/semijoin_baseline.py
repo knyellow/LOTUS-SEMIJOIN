@@ -32,7 +32,7 @@ from lotus.sem_ops.sem_join import sem_join as pairwise_join
 from lotus.types import CascadeArgs
 from lotus.vector_store import FaissVS
 
-RESULTS_DIR = "semijoin_results"
+RESULTS_DIR = os.environ.get("BIODEX_RESULTS_DIR", "semijoin_results")
 TRUNCATION_LIMIT = 8000
 
 LIVER_REACTIONS = [

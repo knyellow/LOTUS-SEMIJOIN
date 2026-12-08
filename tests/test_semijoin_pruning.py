@@ -138,6 +138,13 @@ class TestSemijoinPruning(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, contextlib.redirect_stdout(io.StringIO()):
             root = Path(directory)
             baseline, args = self.report_fixture(root)
+            source = args.baseline_summary.pop()
+            combined = pruning.read_json(source)
+            for experiment, method in enumerate(("join_full", "early_stop"), 1):
+                path = root / f"experiment{experiment}" / "summary.json"
+                pruning.save_json(path, {**combined, "runs": {method: combined["runs"][method]}})
+                shutil.copy(source.parent / f"{method}_semi.csv", path.parent)
+                args.baseline_summary.append(path)
             args.replay = [root / "replay.json"]
             for summary_path in args.baseline_summary:
                 for method in pruning.read_json(summary_path)["runs"]:
@@ -182,6 +189,20 @@ class TestSemijoinPruning(unittest.TestCase):
             baseline.configure.assert_not_called()
             baseline.load_articles.assert_not_called()
             baseline.pairwise_join.assert_not_called()
+
+    def test_report_does_not_count_replay_as_live_experiment(self):
+        with tempfile.TemporaryDirectory() as directory, contextlib.redirect_stdout(io.StringIO()):
+            root = Path(directory)
+            baseline, args = self.report_fixture(root)
+            args.runs = args.runs[:2]
+            args.replay = [root / "replay.json"]
+            with patch.dict(sys.modules, {"semijoin_baseline": baseline}):
+                pruning.replay(SimpleNamespace(scores=args.scores, source_dir=root / "run4", threshold=0.7,
+                                               calibration=None, output=args.replay[0]))
+                pruning.report(args)
+            result = pruning.read_json(args.output)
+            self.assertEqual(result["missing_experiments"], [5])
+            self.assertEqual(result["results"][-1]["mode"], "replay")
 
     def test_panel_topk_averages_per_document_scores_and_uses_fixed_precision_denominator(self):
         gold = {0: {1, 7}, 1: {3}}
@@ -898,6 +919,64 @@ class TestSemijoinPruning(unittest.TestCase):
             replay_args.output = root / "run" / "articles.json"
             with self.assertRaisesRegex(ValueError, "Output must differ"):
                 pruning.replay(replay_args)
+
+
+class TestHaematologicInputs(unittest.TestCase):
+    def test_cache_preparation_pins_model_without_replacing_other_revision(self):
+        spec = importlib.util.spec_from_file_location("prepare_pinned_cache", BENCHMARK / "prepare_pinned_cache.py")
+        preparation = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(preparation)
+        revision = "a" * 40
+        backend = Mock(return_value=[SimpleNamespace(auto_model=SimpleNamespace(
+            config=SimpleNamespace(_commit_hash=revision)))])
+        with tempfile.TemporaryDirectory() as directory, patch.dict(
+            sys.modules, {"sentence_transformers": SimpleNamespace(SentenceTransformer=backend)}
+        ):
+            hub = Path(directory) / "hub"
+            preparation.prepare_model("org/model", revision, hub)
+            backend.assert_called_once_with("org/model", device="cpu", revision=revision, cache_folder=str(hub))
+            ref = hub / "models--org--model" / "refs" / "main"
+            self.assertEqual(ref.read_bytes(), revision.encode("ascii"))
+            with self.assertRaisesRegex(ValueError, "another revision"):
+                preparation.prepare_model("org/model", "b" * 40, hub)
+            self.assertEqual(ref.read_bytes(), revision.encode("ascii"))
+            self.assertEqual(backend.call_count, 1)
+
+    def test_suite_rejects_different_panel_data_and_model_before_llm_run(self):
+        baseline = load_baseline()
+        spec = importlib.util.spec_from_file_location("verify_haematologic_inputs", BENCHMARK / "verify_haematologic_inputs.py")
+        verification = importlib.util.module_from_spec(spec)
+        with patch.object(sys, "path", [str(BENCHMARK), *sys.path]), patch.dict(
+            sys.modules, {"semijoin_baseline": baseline, "semijoin_pruning": pruning}
+        ):
+            spec.loader.exec_module(verification)
+
+        for split, (count, positives, input_hash, chunks_hash) in verification.SPLITS.items():
+            scorer = {
+                "revision": verification.MODEL_REVISIONS["biolord"],
+                "chunking": {"tokenizers": {
+                    name: {"sha256": sha} for name, sha in verification.TOKENIZER_HASHES.items()
+                }},
+            }
+            scores = {
+                "scorer": scorer, "embedding_device": "cpu", "input_sha256": input_hash, "chunks_sha256": chunks_hash,
+                "articles": [{"gold_matches": [0] if i < positives else []} for i in range(count)],
+                "reactions": baseline.HAEMATOLOGIC_REACTIONS,
+            }
+            gold_sha = pruning.digest([row["gold_matches"] for row in scores["articles"]])
+            with patch.dict(verification.GOLD_MATCHES_SHA256, {split: gold_sha}):
+                verification.verify_scores(scores, "biolord", split)
+                for changed in (
+                    {"reactions": baseline.LIVER_REACTIONS},
+                    {"embedding_device": "cuda:0"},
+                    {"input_sha256": "wrong"},
+                    {"chunks_sha256": "wrong"},
+                    {"scorer": {**scorer, "revision": "wrong"}},
+                    {"articles": [{"gold_matches": []}] * count},
+                    {"articles": list(reversed(scores["articles"]))},
+                ):
+                    with self.subTest(split=split, fields=list(changed)), self.assertRaises(ValueError):
+                        verification.verify_scores({**scores, **changed}, "biolord", split)
 
 
 class TestSemijoinExperimentRunner(unittest.TestCase):

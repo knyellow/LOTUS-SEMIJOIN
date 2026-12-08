@@ -875,7 +875,7 @@ def report(args) -> None:
     save_json(args.output, {
         "reference_scores_sha256": digest(reference),
         "results": results,
-        "missing_experiments": sorted(set(range(1, 6)) - {row["experiment"] for row in results}),
+        "missing_experiments": sorted(set(range(1, 6)) - {row["experiment"] for row in results if row["mode"] == "live"}),
         "baseline_comparison": comparison,
         "notes": [
             "Article-level precision/recall/F1 values are recomputed from article ID sets and rounded to four decimals.",
