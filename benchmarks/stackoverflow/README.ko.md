@@ -31,9 +31,11 @@ Validation에서 잘린 5개도 양쪽 입력 범위는 같습니다. Test에 `m
 
 ## 서버 실행
 
-간 패널 실측과 같은 **Llama 3.1 70B Instruct Q4_K_M**, llama.cpp b13004, V100-SXM2 16GB 4장, 8개 슬롯, 65,536 전체 context를 사용합니다. LLM temperature 0, 최대 출력 256토큰, 배치·조기 종료 워커 8, 단일 shard, Full Join 10질문 청크를 유지합니다. E5는 이전 revision·tokenizer를 검증하고 CPU에서 계산합니다. 기존 1·2번과 같이 baseline 실행기의 CPU E5 초기화 비용도 외부 시간에 포함됩니다. 전체 [환경 목록](../biodex/HAEMATOLOGIC_RUNBOOK.ko.md#실행-전-확인)에 맞춘 가상환경에서 저장소를 editable로 설치하고 E5를 캐시에 준비합니다. Stack Overflow 점수는 BioLORD 캐시를 요구하지 않습니다.
+간 패널 실측과 같은 **Llama 3.1 70B Instruct Q4_K_M**, llama.cpp b13004, V100-SXM2 16GB 4장, 8개 슬롯, 65,536 전체 context를 사용합니다. LLM temperature 0, 최대 출력 256토큰, 배치·조기 종료 워커 8, 단일 shard, Full Join 10질문 청크를 유지합니다. 실험 3·5의 E5는 기존 revision·tokenizer를 사용해 `EMBED_GPU_UUID`로 고정한 GPU 한 장에서 계산합니다. 기존 1·2번과 같이 baseline 실행기의 CPU E5 초기화 비용도 외부 시간에 포함됩니다. 전체 [환경 목록](../biodex/HAEMATOLOGIC_RUNBOOK.ko.md#실행-전-확인)에 맞춘 가상환경에서 저장소를 editable로 설치하고 E5를 캐시에 준비합니다. Stack Overflow 점수는 E5 캐시만 사용합니다.
 
-실험에 사용할 `main` 커밋을 깨끗한 별도 체크아웃에 둡니다. 그 위치에서 아래 명령을 실행합니다. 두 벤치마크가 같은 로컬 포트와 GPU를 사용하므로 전용 노드에서 순차 실행합니다. 실측 도중 동일 가상환경의 editable 설치를 다른 체크아웃으로 바꾸면 안 됩니다.
+실험에 사용할 커밋을 깨끗한 별도 체크아웃에 둡니다. 두 벤치마크가 같은 로컬 포트와 GPU를 사용하므로 전용 노드에서 순차 실행합니다. 실측 도중에는 같은 체크아웃의 editable 설치를 유지합니다.
+
+첫 70B 서버 기동 뒤 본 타이머 밖에서 E5를 선택한 GPU에서 시험합니다. 같은 작업에 배정된 카드라면 70B가 사용하는 카드도 시험할 수 있습니다. 선택한 GPU는 점수 생성용 자식 프로세스에만 보이며, 각 점수 생성이 끝난 뒤 해당 실험의 LLM 판정을 시작합니다. 시험 실패나 실행 중 OOM이 발생하면 실행을 중단하고 로그를 보존합니다.
 
 ```bash
 python -m pip install --no-deps -e .
@@ -53,6 +55,7 @@ env -u HF_HUB_OFFLINE -u TRANSFORMERS_OFFLINE CUDA_VISIBLE_DEVICES='' \
 python benchmarks/stackoverflow/prepare.py /path/to/stack-source /path/to/input-audit \
   --download --check-reference
 
+export EMBED_GPU_UUID='GPU-...'  # 작업에 배정된 실제 전체 UUID
 bash benchmarks/stackoverflow/run_suite.sh \
   /path/to/new-stack-results /path/to/llama-server /path/to/model.gguf /path/to/stack-source
 ```
@@ -61,7 +64,7 @@ bash benchmarks/stackoverflow/run_suite.sh \
 
 ## GPU 임베딩 시간 별도 측정
 
-본 실험의 E5 점수 생성 장치가 CPU였다면 1·2·3·5번 종료 직후, 이 suite의 70B 서버가 모두 내려간 상태에서 아래 명령을 실행합니다. 같은 체크아웃·Python 환경·고정 E5 캐시와 본 실험에서 만든 `input/input.json`을 사용합니다. 할당된 빈 GPU 한 장에서 test 점수를 3번용과 5번용으로 각각 계산하고, 5번의 validation 전체도 계산합니다. 이 단계는 점수 생성과 임계값 보정만 수행합니다.
+이 절은 **기존 CPU 실측의 점수 생성 시간과 비교할 때** 사용합니다. 현재 GPU 본 실험의 점수 생성 시간은 본 실험 타이머에 기록됩니다. 보조 측정은 70B 서버가 모두 내려간 상태에서 같은 실험의 `input/input.json`과 고정 E5 캐시로 진행합니다. 할당된 빈 GPU 한 장에서 test 점수를 3번용과 5번용으로 각각 계산하고, 5번의 validation 전체도 계산합니다. 이 단계는 점수 생성과 임계값 보정만 수행합니다.
 
 ```bash
 export STACK_RESULTS='/absolute/path/to/stack_results'

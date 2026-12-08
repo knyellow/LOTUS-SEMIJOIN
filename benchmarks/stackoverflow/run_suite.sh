@@ -32,6 +32,8 @@ export no_proxy="$NO_PROXY"
 export STACK_INPUT="$R/input/input.json"
 
 source ./semijoin_server.sh
+source ./semijoin_embedding.sh
+prepare_embedding_gpu
 prepare_server "$llama_server" "$gguf"
 python -m pip freeze > "$R/python_packages.txt"
 python --version > "$R/python_version.txt"
@@ -45,9 +47,9 @@ score() {
   local -a limit=()
   if [ "$split" = test ]; then limit=(--n-articles 250); fi
   /usr/bin/time -f '%e' -o "$R/${output}_wall_s.txt" \
-    env CUDA_VISIBLE_DEVICES='' python -m stackoverflow.semijoin score \
-    --split "$split" --model e5 --device cpu "${limit[@]}" --output "$R/$output.json" > "$R/$output.log" 2>&1
-  stack_cli verify-scores "$R/$output.json" "$split"
+    env CUDA_VISIBLE_DEVICES="$EMBED_GPU_UUID" python -m stackoverflow.semijoin score \
+    --split "$split" --model e5 --device "$EMBED_DEVICE" "${limit[@]}" --output "$R/$output.json" > "$R/$output.log" 2>&1
+  stack_cli verify-scores "$R/$output.json" "$split" "$EMBED_DEVICE"
 }
 workflow() {
   local number="$1" test_scores=test_e5
@@ -72,6 +74,8 @@ for experiment in 1 2 3 5; do
   name="experiment$experiment"
   start_server "$name"
   preflight "$name"
+  if [ "$experiment" = 1 ]; then probe_embedding_gpu e5; fi
+  check_embedding_context
   timer=(/usr/bin/time -f '%e' -o "$R/${name}_total_wall_s.txt")
   if [ "$experiment" -le 2 ]; then
     mode=full

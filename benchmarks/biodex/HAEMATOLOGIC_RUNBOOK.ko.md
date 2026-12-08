@@ -11,14 +11,16 @@
 | 논문 | BioDEX test 앞 250편을 1~5번에 사용합니다. 5번 임계값은 전체 validation 2,886편에서 정합니다. 혈액 패널 정답 양성은 각각 32편과 343편입니다. |
 | 질문과 출력 | 기존 `paper` 질문, `fulltext_processed[:8000]`, temperature 0, max output 256. LLM 배치와 조기 종료 워커는 각각 8, Full Join은 논문 10편씩 단일 shard로 처리합니다. |
 | LLM | 같은 노드의 **Llama 3.1 70B Instruct Q4_K_M**, llama.cpp b13004(`a105b192`), GPU offload 99, 총 context 65,536, 슬롯 8개, Flash Attention, K·V 캐시 q8_0. 런처가 모델 SHA와 빌드 버전을 검사합니다. |
-| Proxy | CPU에서 실험 3은 E5, 4·5는 BioLORD. 이전과 같은 tokenizer와 겹치지 않는 공통 최대 128토큰 초록 조각을 사용하며, 라벨마다 조각 cosine의 최댓값을 사용합니다. |
+| Proxy | 실험 3의 E5와 4·5의 BioLORD 임베딩은 `EMBED_GPU_UUID`로 고정한 GPU 한 장에서 계산합니다. 이전과 같은 tokenizer와 겹치지 않는 공통 최대 128토큰 초록 조각을 사용하며, 라벨마다 조각 cosine의 최댓값을 사용합니다. |
 | Pruning | 실험 5는 validation 양성을 모두 통과시키는 보수적 임계값으로 실측합니다. 최소 95%를 통과시키는 정책은 후속 replay로 계산합니다. 간 패널 임계값을 가져오지 않습니다. |
 
 기존 실측 환경은 Python 3.11.18, PyTorch 2.9.1+cu128, sentence-transformers 3.4.1, transformers 4.57.1, tokenizers 0.22.1, datasets 5.0.1, huggingface-hub 0.36.0, pyarrow 21.0.0, numpy 1.26.4, pandas 2.3.3, litellm 1.80.0입니다. 이 환경을 활성화하고 저장소 루트에서 `python -m pip install --no-deps -e .`를 실행합니다. 런처가 설치된 버전과 실제 LOTUS import 경로를 확인합니다.
 
 전용 노드에서 V100-SXM2 16GB 4장을 할당합니다. 런처는 매번 서버 기동 직후 같은 4장에 서버 PID가 GPU 메모리를 잡았는지 검사합니다. CPU로 기동됐거나 점검 시점에 같은 GPU를 다른 프로세스가 쓰면 중단합니다. 설치 목록·GPU·CPU·RAM·실행 바이너리 해시도 보관합니다.
 
-실험에 사용할 `main` 커밋을 깨끗한 별도 체크아웃에 둡니다. BioDEX와 두 임베딩 모델은 실측과 같은 사용자·캐시 경로에 준비합니다. E5는 `f52bf8ec8c7124536f0efb74aca902b2995e5bcd`, BioLORD는 `167aab527b238a50ca65224e6319215d2ff4fc9f`입니다. 런처는 다운로드를 막고 실제 데이터 지문을 확인합니다. 각 점수 생성 후에도 입력·초록 조각·모델 revision·tokenizer가 간 패널 실측과 같은지 검사합니다.
+첫 70B 서버가 기동되면 타이머 밖에서 두 임베딩 모델을 선택한 GPU에서 한 번씩 시험합니다. 같은 작업에 배정된 카드라면 70B가 사용하는 카드도 시험할 수 있습니다. 점수 생성용 프로세스에만 선택한 GPU를 보이고, 점수 생성이 끝난 뒤 해당 실험의 LLM 판정을 시작합니다. 시험 실패나 실행 중 OOM이 발생하면 실행을 중단하고 로그를 보존합니다.
+
+실험에 사용할 커밋을 깨끗한 별도 체크아웃에 둡니다. BioDEX와 두 임베딩 모델은 실측과 같은 사용자·캐시 경로에 준비합니다. E5는 `f52bf8ec8c7124536f0efb74aca902b2995e5bcd`, BioLORD는 `167aab527b238a50ca65224e6319215d2ff4fc9f`입니다. 런처는 다운로드를 막고 실제 데이터 지문을 확인합니다. 각 점수 생성 후에는 지정된 장치·입력·초록 조각·모델 revision·tokenizer를 검사합니다.
 
 검증을 통과한 기존 캐시를 사용할 수 있습니다. 새로 준비할 때는 가상환경에서 저장소를 설치한 뒤 새 전용 캐시를 지정하고 아래 명령을 실행합니다. 원자료와 모델을 고정 revision에서 준비합니다. 실험과 GPU 보조 측정에도 같은 캐시 변수를 유지합니다. 캐시 준비는 실측 시간 밖입니다. 두 벤치마크는 같은 로컬 포트와 GPU를 사용하므로 전용 노드에서 순차 실행합니다. 실측 도중 동일 가상환경의 editable 설치를 다른 체크아웃으로 바꾸면 안 됩니다.
 
@@ -36,6 +38,7 @@ env -u HF_HUB_OFFLINE -u HF_DATASETS_OFFLINE -u TRANSFORMERS_OFFLINE CUDA_VISIBL
 Linux에서 변경사항이 커밋된 체크아웃으로 실행합니다. Bash, GNU time, `setsid`, `ss`, `curl`, `nvidia-smi`가 필요합니다. 새 출력 폴더의 부모 폴더는 있어야 하고, 출력 폴더 자체와 TCP 포트 8080은 비어 있어야 합니다. 경로 두 개에는 기존 설치된 실행 파일과 실제 GGUF 파일을 지정합니다.
 
 ```bash
+export EMBED_GPU_UUID='GPU-...'  # 작업에 배정된 실제 전체 UUID
 bash benchmarks/biodex/run_haematologic_suite.sh \
   /path/to/results/haematologic_run_01 \
   /path/to/llama-server \
@@ -60,7 +63,7 @@ bash benchmarks/biodex/run_haematologic_suite.sh \
 
 ## GPU 임베딩 시간 별도 측정
 
-기본 런처는 혈액 패널 1~5번에서 **70B는 GPU, 임베딩은 CPU**로 실행합니다. 본 실험의 점수 생성 장치가 CPU였다면, 1~5번 종료 직후 이 suite의 70B 서버가 모두 내려간 상태에서 GPU 임베딩 시간을 별도 측정합니다. 같은 작업에 할당된 빈 GPU 한 장을 골라 네 점수 계산에 같은 UUID를 사용합니다. 빈 GPU나 CUDA를 사용할 수 없으면 사유와 로그를 보관합니다.
+이 절은 **기존 CPU 실측의 점수 생성 시간과 비교할 때** 사용합니다. 현재 GPU 본 실험의 점수 생성 시간은 본 실험 타이머에 기록됩니다. 보조 측정은 70B 서버가 모두 내려간 상태에서, 같은 작업에 할당된 빈 GPU 한 장으로 진행합니다. 네 점수 계산에 같은 UUID를 사용합니다.
 
 같은 체크아웃, Python 환경, BioDEX 입력, 혈액 라벨, 모델 캐시를 사용합니다. GPU에서 test 점수도 4번용과 5번용을 따로 계산합니다. 아래 명령은 점수만 생성하며, 70B를 다시 띄우거나 LLM 판정을 호출하지 않습니다.
 

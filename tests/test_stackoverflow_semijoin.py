@@ -61,8 +61,13 @@ class TestStackOverflowSemiJoin(unittest.TestCase):
         def stack_scores(split):
             frame = adapter.load_articles(None, split, include_abstract=True)
             return {
-                "split": split, "scorer": {"model": self.scoring.models["e5"],
-                                           "representation": self.scoring.representation, "chunking": {}},
+                "split": split,
+                "scorer": {
+                    "model": self.scoring.models["e5"],
+                    "representation": self.scoring.representation,
+                    "revision": adapter.MODEL_REVISIONS["e5"],
+                    "chunking": {"tokenizers": {"e5": {"sha256": adapter.TOKENIZER_HASHES["e5"]}}},
+                },
                 "input_sha256": proxy.article_digest(frame, self.scoring.text_column),
                 "chunks_sha256": proxy.digest(frame["proxy_text"].tolist()),
                 "embedding_time_s": 0.1, "embedding_device": "cpu", "reactions": tags,
@@ -90,6 +95,16 @@ class TestStackOverflowSemiJoin(unittest.TestCase):
             proxy.save_json(root / f"{key}.json", stack_scores(split))
         with self.assertRaises(ValueError):
             proxy.load_scores(root / "test3.json")  # BioDEX CLI rejects Stack Overflow scores.
+        gpu_scores = root / "gpu-test.json"
+        proxy.save_json(gpu_scores, {**stack_scores("test"), "embedding_device": "cuda:0"})
+        command = ["semijoin.py", "verify-scores"]
+        with patch.object(sys, "argv", [*command, str(gpu_scores), "test", "cuda:0"]):
+            adapter.main()
+        with patch.object(sys, "argv", [*command, str(root / "test3.json"), "test", "cuda:0"]):
+            with self.assertRaisesRegex(ValueError, "score configuration"):
+                adapter.main()
+        with patch.object(sys, "argv", [*command, str(root / "test3.json"), "test"]):
+            adapter.main()
 
         with contextlib.redirect_stdout(io.StringIO()):
             paths = []

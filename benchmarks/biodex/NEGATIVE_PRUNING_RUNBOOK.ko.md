@@ -1,6 +1,6 @@
 # BioDEX 실험 3·4·5 서버 실행 절차
 
-Linux Bash에서 아래 순서로 실행합니다. **70B GPU 서비스에서 3번, 4번, 5번을 각각 한 번 실측합니다.** 임베딩은 사전 점검을 통과한 GPU 한 장을 우선 사용하고, 사용할 GPU가 없거나 시험에 실패하면 CPU를 사용합니다. **3번 시작 전에 한 번 결정해 네 번의 score 계산에 같은 장치를 유지합니다.** 3·4·5번은 점수 생성부터 각각 독립 실행하며, 5번은 validation 계산·threshold 보정 비용까지 포함합니다. 두 replay는 실측을 마친 뒤 별도로 계산합니다.
+Linux Bash에서 아래 순서로 실행합니다. **70B GPU 서비스에서 3번, 4번, 5번을 각각 한 번 실측합니다.** E5·BioLORD 임베딩은 **3번 시작 전에 시험을 통과한 GPU 한 장**에서 실행합니다. 네 번의 score 계산에 같은 물리 GPU UUID를 사용합니다. GPU 점검이 실패하면 본 실측을 시작하지 않습니다. 3·4·5번은 점수 생성부터 각각 독립 실행하며, 5번은 validation 계산·threshold 보정 비용까지 포함합니다. 두 replay는 실측을 마친 뒤 별도로 계산합니다.
 
 과거 실험 1·2번은 보고된 호출 수·논문 단위 F1·외부 시간을 별도로 인용합니다. 원본 요약이나 선택 CSV 없이 이 절차를 진행할 수 있습니다. 과거와 현재의 GPU·서버·캐시 조건을 확인하기 어려우면, 같은 환경에서 실행한 3~5번을 주 시간 비교로 사용합니다. [과거 결과와 출처](HISTORICAL_70B_RESULTS.ko.md) · [실험 설계와 지표](NEGATIVE_PRUNING_GUIDE.ko.md)
 
@@ -17,7 +17,7 @@ Linux Bash에서 아래 순서로 실행합니다. **70B GPU 서비스에서 3�
 | GPU·모델 | 과거 기준은 V100 16GB 4장, `bartowski/Meta-Llama-3.1-70B-Instruct-GGUF`의 `Q4_K_M`입니다. 현재 서비스의 가중치·GPU·시작 설정을 대조해 차이를 기록합니다. |
 | LLM 판정 | `PROMPT=paper`, 온도 0, 출력 최대 256토큰, `LLM_BATCH=8`, `EARLY_WORKERS=8`입니다. 시작 로그에서 슬롯당 context가 본문과 프롬프트·출력을 수용하는지 확인합니다. |
 | 데이터 | BioDEX test 앞 250편, 본문 앞 8,000자, 간 라벨 10개를 사용합니다. Validation 전체는 5번의 임계값 보정에 사용합니다. |
-| 점수 계산 | 아래 사전 시험 후 `EMBED_DEVICE=cpu` 또는 `cuda:0`을 고정합니다. E5 test 1회, BioLORD test 2회·validation 1회에 같은 장치·물리 GPU UUID를 사용하며 70B 설정은 유지합니다. |
+| 점수 계산 | 배정된 GPU의 전체 UUID를 `EMBED_GPU_UUID`에 지정합니다. E5 test 1회, BioLORD test 2회·validation 1회 모두 선택한 GPU 한 장에서 `cuda:0`으로 계산합니다. |
 
 **정책은 실행 전에 고정합니다.** Validation 양성 100% 보존(`conservative`)을 주 조건, 최소 95% 보존(`retain_95`)을 보조 조건으로 사용하고 실제 5번은 conservative 한 번만 실행합니다. 수치 threshold는 5번에서 validation만으로 계산하며, 4번 test 결과로 규칙을 바꾸지 않습니다.
 
@@ -27,18 +27,15 @@ Linux Bash에서 아래 순서로 실행합니다. **70B GPU 서비스에서 3�
 
 서버에서 팀의 LOTUS Conda/venv를 활성화한 뒤 저장소 루트에서 시작합니다. 이후 모든 명령은 같은 Bash 세션에서 순서대로 실행합니다.
 
-먼저 `git status --short`에서 실험 코드·문서의 미커밋 변경과 영향을 줄 수 있는 미추적 파일을 확인합니다. 변경이 있으면 기존 작업을 보존하고 확인한 PR 커밋의 깨끗한 별도 체크아웃을 사용합니다. 아래 tracked 변경 검사가 실패하면 진행하지 않습니다. 커밋 SHA만 같다고 작업 폴더 내용까지 같지는 않으며, 이 준비 명령은 실험 중 반복하지 않습니다.
+먼저 `git status --short`에서 실험 코드·문서의 미커밋 변경과 영향을 줄 수 있는 미추적 파일을 확인합니다. 실험에 사용할 커밋의 깨끗한 체크아웃에서 아래 명령을 실행합니다. 기존 작업이 있으면 별도 작업 폴더를 사용합니다.
 
-아래 `fetch/switch/pull`은 브랜치 작업 폴더 기준입니다. 이미 확인한 PR SHA의 깨끗한 detached worktree를 준비했다면 HEAD 일치를 대조한 뒤 이 세 줄을 생략하고 설치 단계로 진행합니다. 미커밋 변경 검사는 그대로 유지합니다. 다른 작업 폴더가 같은 브랜치를 사용 중이면 detached worktree에서 `git switch`가 거부될 수 있습니다.
+세 벤치마크에 사용할 실험 커밋 SHA를 미리 고정합니다. 아래에서 `git rev-parse HEAD`로 그 SHA를 확인합니다.
 
 ```bash
 set -euo pipefail
 unset PYTHONOPTIMIZE
 git diff --quiet HEAD --
-git fetch origin
-git switch feat/biolord-negative-pruning
-git pull --ff-only
-git diff --quiet HEAD --
+git rev-parse HEAD
 python -m pip install --no-deps -e .
 python - <<'PY'
 import sys, torch, lotus, datasets
@@ -200,153 +197,25 @@ for model in MODELS.values():
 PY
 ```
 
-### 임베딩 장치 점검·선택
+### 임베딩 GPU 점검
 
-**이 단계는 점수 생성·3번 LLM 평가 전에 한 번만 실행하며 사전 준비 비용입니다.** 먼저 같은 사용자·컨테이너·작업 할당에서 GPU별 UUID·전체/남은 메모리·프로세스를 확인합니다. `nvidia-smi`에 보인다는 이유만으로 다른 작업에 배정된 GPU를 사용하지 않습니다. 기존 `CUDA_VISIBLE_DEVICES`와 스케줄러의 GPU 할당을 확인하고, 사용 권한이 있으며 70B에 영향을 주지 않는 한 장만 후보로 선택합니다. 할당이나 여유가 불명확하면 CPU로 진행합니다.
-
-```bash
-fresh "$R/embedding_inventory.log"
-{
-  hostname
-  printf 'CUDA_VISIBLE_DEVICES=%s\n' "${CUDA_VISIBLE_DEVICES-<unset>}"
-  if command -v nvidia-smi >/dev/null 2>&1; then
-    nvidia-smi --query-gpu=index,uuid,name,memory.total,memory.used,memory.free --format=csv || true
-    nvidia-smi || true
-  fi
-  python - <<'PY'
-import torch
-print('torch', torch.__version__, 'CUDA runtime', torch.version.cuda)
-try:
-    available = torch.cuda.is_available()
-    print('CUDA available', available)
-    if available:
-        for index in range(torch.cuda.device_count()):
-            print('visible device', index, torch.cuda.get_device_properties(index))
-except Exception as error:
-    print('CUDA inventory unavailable; CPU remains eligible:', repr(error))
-PY
-} > "$R/embedding_inventory.log" 2>&1
-```
-
-GPU를 시험할 경우 **현재 작업에 배정된 GPU의 전체 UUID**를 `EMBED_CANDIDATE_GPU_UUID`로 export합니다. 예: `export EMBED_CANDIDATE_GPU_UUID=GPU-실제전체UUID`. 숫자 인덱스나 예시 UUID를 그대로 넣지 않습니다. 사용할 GPU가 없으면 `unset EMBED_CANDIDATE_GPU_UUID`로 명시합니다. 후보를 정하기 전에 모델 파일 준비가 정상 종료했는지도 확인합니다.
-
-아래 시험은 E5와 BioLORD를 **각각 별도 프로세스**로 로드하고 공통 길이에 가까운 초록 조각 64개와 liver 라벨을 실제로 임베딩합니다. 모델의 실제 장치, 출력 유효성, 소요시간과 GPU 시험 프로세스의 PyTorch 최대 메모리를 기록합니다. 최대 메모리는 70B를 포함한 GPU 전체 사용량이 아닙니다. 두 GPU 시험이 모두 성공하면 GPU, 실패하면 원인을 로그에 남긴 채 두 CPU 시험까지 통과해야 CPU를 선택합니다. 데이터·모델 파일 오류는 먼저 해결하며 GPU 메모리 부족으로 단정하지 않습니다. 시험 속도는 참고값이고 전체 처리시간 개선은 본 실측으로 확인합니다.
+점수 생성 호스트에서 70B가 기동된 상태로 한 번 확인합니다. 같은 호스트라면 70B가 올라간 카드도 시험할 수 있습니다. 작업에 배정된 GPU 한 장의 **전체 UUID**를 고르고 기존 `CUDA_VISIBLE_DEVICES`를 유지합니다. 표준 사전 시험은 E5와 BioLORD를 별도 프로세스에서 실제 길이에 가까운 입력 64개로 실행하며, 실제 CUDA 장치와 메모리 기록을 남깁니다.
 
 ```bash
-fresh "$R/embedding-choice.json" "$R/embedding_candidate_check.log" \
-      "$R/embedding_probe_gpu_e5.log" "$R/embedding_probe_gpu_biolord.log" \
-      "$R/embedding_probe_cpu_e5.log" "$R/embedding_probe_cpu_biolord.log"
-gpu_in_current_allocation() {
-  python - "$1" <<'PY'
-import re, sys
-import torch
-candidate = sys.argv[1]
-pattern = r'GPU-[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}'
-try:
-    assert re.fullmatch(pattern, candidate), 'A full GPU UUID is required.'
-    assert torch.cuda.is_available(), 'CUDA is unavailable in the original job allocation.'
-    visible = []
-    for index in range(torch.cuda.device_count()):
-        value = getattr(torch.cuda.get_device_properties(index), 'uuid', None)
-        assert value is not None, 'This environment cannot identify the physical GPU UUID.'
-        value = str(value)
-        visible.append(value if value.startswith('GPU-') else 'GPU-' + value)
-    print('original job visible UUIDs:', visible, 'candidate:', candidate)
-    assert candidate in visible, 'The candidate is outside the original visible job allocation.'
-except Exception as error:
-    print('GPU candidate rejected:', repr(error))
-    raise SystemExit(1)
-PY
-}
-probe_embeddings() {
-  local device="$1" visible="$2" tag="$3" model
-  for model in e5 biolord; do
-    fresh "$R/embedding_probe_${tag}_${model}.log" || return 1
-    env CUDA_VISIBLE_DEVICES="$visible" EMBED_PROBE_DEVICE="$device" EMBED_PROBE_MODEL="$model" \
-      python - <<'PY' > "$R/embedding_probe_${tag}_${model}.log" 2>&1 || return 1
-import os, time
-import numpy as np
-import torch
-from transformers import AutoTokenizer
-from lotus.models import SentenceTransformersRM
-from semijoin_baseline import LIVER_REACTIONS
-from semijoin_pruning import MODELS, abstract_chunks
+# benchmarks/biodex에서 실행합니다.
+export EMBED_GPU_UUID='GPU-...'  # 작업에 배정된 실제 전체 UUID
+source ../semijoin_embedding.sh
+prepare_embedding_gpu
+probe_embedding_gpu e5
+probe_embedding_gpu biolord
 
-device, name = os.environ['EMBED_PROBE_DEVICE'], os.environ['EMBED_PROBE_MODEL']
-print('requested', device, 'visibility', os.environ['CUDA_VISIBLE_DEVICES'], flush=True)
-if device != 'cpu':
-    assert torch.cuda.is_available() and torch.cuda.device_count() == 1
-    print('GPU', torch.cuda.get_device_properties(0), flush=True)
-    torch.cuda.reset_peak_memory_stats()
-started = time.perf_counter()
-rm = SentenceTransformersRM(model=MODELS[name], device=device, normalize_embeddings=True)
-assert str(rm.transformer.device) == device, rm.transformer.device
-tokenizers = {key: rm.transformer.tokenizer if key == name else AutoTokenizer.from_pretrained(model)
-              for key, model in MODELS.items()}
-chunk = abstract_chunks('The patient developed drug-induced liver injury after treatment. ' * 80, tokenizers)[0]
-prefix = 'passage: ' if name == 'e5' else ''
-vectors = rm([prefix + chunk.strip()] * 64)
-labels = rm([('query: ' if name == 'e5' else '') + label for label in LIVER_REACTIONS])
-assert vectors.shape[0] == 64 and labels.shape[0] == len(LIVER_REACTIONS)
-assert np.isfinite(vectors).all() and np.isfinite(labels).all()
-assert (np.linalg.norm(vectors, axis=1) > 0).all() and (np.linalg.norm(labels, axis=1) > 0).all()
-print('model', name, 'actual device', rm.transformer.device,
-      'dtype', next(rm.transformer.parameters()).dtype,
-      'probe_seconds', time.perf_counter() - started)
-if device != 'cpu':
-    print('probe_peak_allocated_bytes', torch.cuda.max_memory_allocated(),
-          'probe_peak_reserved_bytes', torch.cuda.max_memory_reserved())
-PY
-  done
-}
-export EMBED_DEVICE=cpu
-export EMBED_GPU_UUID=""
-export EMBED_SELECTION_REASON=no_assigned_spare_gpu
-if [ -n "${EMBED_CANDIDATE_GPU_UUID:-}" ]; then
-  if gpu_in_current_allocation "$EMBED_CANDIDATE_GPU_UUID" > "$R/embedding_candidate_check.log" 2>&1; then
-    if probe_embeddings cuda:0 "$EMBED_CANDIDATE_GPU_UUID" gpu; then
-      export EMBED_DEVICE=cuda:0
-      export EMBED_GPU_UUID="$EMBED_CANDIDATE_GPU_UUID"
-      export EMBED_SELECTION_REASON=both_gpu_probes_passed
-    else
-      export EMBED_SELECTION_REASON=gpu_probe_failed_cpu_probes_required
-      printf 'GPU 시험 실패: 로그를 확인합니다. CPU 시험 중 하나라도 실패하면 중단합니다.\n' >&2
-    fi
-  else
-    export EMBED_SELECTION_REASON=gpu_candidate_not_verified_in_job_allocation
-    printf 'GPU 후보를 현재 작업의 전체 UUID로 확인하지 못했습니다. CPU를 시험합니다.\n' >&2
-  fi
-fi
-if [ "$EMBED_DEVICE" = cpu ]; then
-  probe_embeddings cpu "" cpu
-fi
-export EMBED_HOST="$(hostname)"
-export EMBED_ORIGINAL_VISIBILITY="${CUDA_VISIBLE_DEVICES-<unset>}"
-check_embedding_context() {
-  test "$(hostname)" = "$EMBED_HOST" || return 1
-  if [ "$EMBED_DEVICE" = cuda:0 ]; then
-    test "${CUDA_VISIBLE_DEVICES-<unset>}" = "$EMBED_ORIGINAL_VISIBILITY" || {
-      printf 'GPU 작업 할당/가시성이 바뀌었습니다. 원래 UUID의 사용 권한을 다시 확인하세요.\n' >&2
-      return 1
-    }
-    gpu_in_current_allocation "$EMBED_GPU_UUID" || return 1
-  fi
-}
-python - <<'PY'
-import json, os
-from pathlib import Path
-keys = ['EMBED_DEVICE', 'EMBED_GPU_UUID', 'EMBED_SELECTION_REASON', 'EMBED_HOST', 'EMBED_ORIGINAL_VISIBILITY']
-choice = {key: os.environ[key] for key in keys}
-(Path(os.environ['R']) / 'embedding-choice.json').write_text(json.dumps(choice, indent=2), encoding='utf-8')
-print(json.dumps(choice, indent=2))
-PY
-for name in EMBED_DEVICE EMBED_GPU_UUID EMBED_SELECTION_REASON EMBED_HOST EMBED_ORIGINAL_VISIBILITY; do
+for name in EMBED_DEVICE EMBED_GPU_UUID EMBED_HOST EMBED_ORIGINAL_VISIBILITY; do
   printf 'export %s=%q\n' "$name" "${!name}"
 done >> "$R/settings.sh"
-declare -f gpu_in_current_allocation check_embedding_context >> "$R/settings.sh"
+declare -f check_embedding_context >> "$R/settings.sh"
 ```
 
-`cuda:0`은 원래 작업의 가시 목록에서 전체 UUID를 확인한 뒤, 후보 한 장만 보이게 한 **해당 임베딩 자식 프로세스의 번호**입니다. UUID를 식별할 수 없는 환경이면 CPU로 진행합니다. 70B 서버나 현재 셸의 GPU 가시성을 바꾸지 않습니다. CPU이면 임베딩 자식 프로세스에만 GPU를 숨깁니다. 선택 이후에는 네 score 계산의 장치·UUID·정밀도를 바꾸거나 점수 파일을 CPU/GPU 사이에 섞지 않습니다. 장치 선택 단계가 중단되어 시험 로그가 남았다면 보존하고 새 `R`에서 준비합니다. 본 점수 생성 중 GPU 오류가 나면 그대로 중단하고 원인을 확인합니다. 3번 이후 CPU로 바꿔야 한다면 기존 결과를 보존하고 새 `R`에서 전체 비교를 다시 준비해야 하므로 추가 live 실행 전 팀에 알립니다.
+`cuda:0`은 선택한 물리 GPU 한 장만 보이는 **점수 생성 자식 프로세스의 번호**입니다. 70B 서버와 현재 셸은 원래 GPU 가시성을 유지합니다. 시험과 본 점수 생성은 임베딩 프로세스가 끝난 뒤 LLM 판정을 시작하는 순서입니다. UUID·가시성 오류나 CUDA 메모리 부족이 발생하면 실행을 중단하고 `embedding_allocation.log`, `embedding_probe_gpu_*.log`와 남은 결과를 보관합니다. 수정한 GPU 조건을 다시 시험할 때는 새 `R`을 사용합니다.
 
 ## 실험별 전체 실행과 시간
 
@@ -513,7 +382,7 @@ PY
 
 5번 주 시간에는 validation 전체 임베딩·threshold 보정·자체 test 점수 생성·LLM 평가가 모두 포함됩니다. 전체 묶음에는 내부 검증·프로세스·입출력 비용도 있어 단계 시간의 합과 정확히 같지는 않습니다. Test-only 시간이나 사전 보정 비용을 제외한 반복 운영 비용을 보조 분석한다면 이름과 제외 범위를 별도로 명시합니다.
 
-최초 파일 다운로드·70B 서버 기동·GPU/CPU 시험·사전 연결 점검·실측 후 replay와 공통 보고서는 주 시간 밖입니다. 모든 방법에 같은 준비·cache 조건을 적용합니다. 측정 중 실제 추가 다운로드가 발생했다면 해당 시간에 포함됐다고 표시합니다. 과거 1·2번의 외부 시간은 그대로 인용하되, 장비·가중치·서버·cache 동일성을 확인하지 못하면 참고값으로 두고 현재 3~5번을 주 시간 비교로 사용합니다.
+최초 파일 다운로드·70B 서버 기동·GPU 시험·사전 연결 점검·실측 후 replay와 공통 보고서는 주 시간 밖입니다. 모든 방법에 같은 준비·cache 조건을 적용합니다. 측정 중 실제 추가 다운로드가 발생했다면 해당 시간에 포함됐다고 표시합니다. 과거 1·2번의 외부 시간은 그대로 인용하되, 장비·가중치·서버·cache 동일성을 확인하지 못하면 참고값으로 두고 현재 3~5번을 주 시간 비교로 사용합니다.
 
 ## 중단 시 재개
 

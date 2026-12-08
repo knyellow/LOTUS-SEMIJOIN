@@ -74,12 +74,12 @@ def verify_inputs() -> None:
     print(json.dumps({"model": SCORING.models["e5"], "revision": revision, "tokenizer_sha256": tokenizer_hash}))
 
 
-def verify_scores(path, split):
+def verify_scores(path, split, device="cpu"):
     scores = proxy.load_scores(Path(path), SCORING)
     articles = load_articles(None, split, include_abstract=True)
     if (
         scores["split"] != split
-        or scores["embedding_device"] != "cpu"
+        or scores["embedding_device"] != device
         or scores["scorer"]["revision"] != MODEL_REVISIONS["e5"]
         or scores["scorer"]["chunking"]["tokenizers"]["e5"]["sha256"] != TOKENIZER_HASHES["e5"]
         or scores["reactions"] != list(TAGS)
@@ -94,7 +94,7 @@ def main():
     command = sys.argv[1:]
     if command == ["verify-inputs"]:
         verify_inputs()
-    elif len(command) == 3 and command[0] == "verify-scores":
+    elif len(command) in (3, 4) and command[0] == "verify-scores":
         verify_scores(*command[1:])
     elif command in (["baseline", "full"], ["baseline", "early"]):
         baseline.run_baselines(

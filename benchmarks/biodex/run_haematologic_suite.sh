@@ -23,9 +23,6 @@ BENCHMARK_DIR="$(cd "$(dirname "$0")" && pwd -P)"
 export REACTION_SET=haematologic PROMPT=paper N_ARTICLES=250 SHARD=0/1
 export LLM_MODEL=hosted_vllm/llama3.1-70b LLM_API_BASE=http://127.0.0.1:8080/v1
 export LLM_BATCH=8 EARLY_WORKERS=8
-export EMBED_DEVICE=cpu EMBED_GPU_UUID='' EMBED_HOST EMBED_ORIGINAL_VISIBILITY
-EMBED_HOST="$(hostname)"
-EMBED_ORIGINAL_VISIBILITY="${CUDA_VISIBLE_DEVICES-<unset>}"
 export SERVER_CACHE_POLICY=fresh_llama_server_for_each_experiment
 export HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1
 export NO_PROXY="127.0.0.1,localhost${NO_PROXY:+,$NO_PROXY}"
@@ -49,12 +46,10 @@ fi
 python -m pip freeze > "$R/python_packages.txt"
 python --version > "$R/python_version.txt"
 source "$BENCHMARK_DIR/../semijoin_server.sh"
+source "$BENCHMARK_DIR/../semijoin_embedding.sh"
+prepare_embedding_gpu
 prepare_server "$llama_server" "$gguf"
 env CUDA_VISIBLE_DEVICES='' python verify_haematologic_inputs.py > "$R/inputs.jsonl" 2> "$R/preparation.log"
-
-check_embedding_context() {
-  test "$EMBED_DEVICE" = cpu && test -z "$EMBED_GPU_UUID" && test "$(hostname)" = "$EMBED_HOST"
-}
 
 {
   for key in R BENCHMARK_DIR REACTION_SET PROMPT N_ARTICLES SHARD LLM_MODEL LLM_API_BASE LLM_BATCH \
@@ -64,13 +59,14 @@ check_embedding_context() {
   done
   declare -f fresh preflight check_embedding_context
 } > "$R/settings.sh"
-python -c 'import json,os; keys=("EMBED_DEVICE","EMBED_GPU_UUID","EMBED_HOST","EMBED_ORIGINAL_VISIBILITY"); print(json.dumps({key:os.environ[key] for key in keys}))' \
-  > "$R/embedding-choice.json"
-
 baseline_subdir=llama3.1-70b/haematologic/n=250
 for experiment in 1 2 3 4 5; do
   name="experiment$experiment"
   start_server "$name"
+  if [ "$experiment" = 1 ]; then
+    probe_embedding_gpu e5
+    probe_embedding_gpu biolord
+  fi
   if [ "$experiment" -le 2 ]; then
     preflight "$name"
     mode=full

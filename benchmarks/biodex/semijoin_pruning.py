@@ -227,12 +227,20 @@ def abstract_chunks(text: str, tokenizers: dict) -> list[str]:
     return chunks
 
 
+def load_embedding_model(model: str, device: str):
+    from lotus.models import SentenceTransformersRM
+
+    rm = SentenceTransformersRM(model=model, device=device, normalize_embeddings=True)
+    actual = str(rm.transformer.device)
+    if device.startswith("cuda") and (not actual.startswith("cuda") or (device != "cuda" and actual != device)):
+        raise ValueError(f"Embedding model requested {device} but loaded on {actual}.")
+    return rm
+
+
 def make_scores(args, *, benchmark=None, scoring=BIODEX_SCORING) -> None:
     if args.output.exists():
         raise ValueError("Score output already exists; reuse it or choose a new path.")
     from transformers import AutoTokenizer
-
-    from lotus.models import SentenceTransformersRM
 
     baseline = benchmark_module(benchmark)
     articles = baseline.load_articles(args.n_articles, split=args.split, include_abstract=True)
@@ -241,7 +249,7 @@ def make_scores(args, *, benchmark=None, scoring=BIODEX_SCORING) -> None:
         raise ValueError("The requested article set is empty.")
     started = time.perf_counter()
     model_name = getattr(args, "model", scoring.experiment_models[5])
-    rm = SentenceTransformersRM(model=scoring.models[model_name], device=args.device, normalize_embeddings=True)
+    rm = load_embedding_model(scoring.models[model_name], args.device)
     if rm.transformer.max_seq_length < CHUNK_TOKENS:
         raise ValueError("The embedding model input limit is smaller than the common chunk budget.")
     tokenizers = {

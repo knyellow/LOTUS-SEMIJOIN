@@ -48,13 +48,13 @@ PACKAGE_VERSIONS = {
 }
 
 
-def verify_scores(scores: dict, model: str, split: str) -> None:
+def verify_scores(scores: dict, model: str, split: str, device: str = "cpu") -> None:
     count, positives, input_hash, chunks_hash = SPLITS[split]
     rows, scorer = scores["articles"], scores["scorer"]
     tokenizers = scorer["chunking"]["tokenizers"]
     if (
         scores["reactions"] != HAEMATOLOGIC_REACTIONS
-        or scores["embedding_device"] != "cpu"
+        or scores["embedding_device"] != device
         or len(rows) != count
         or sum(bool(row["gold_matches"]) for row in rows) != positives
         or digest([row["gold_matches"] for row in rows]) != GOLD_MATCHES_SHA256[split]

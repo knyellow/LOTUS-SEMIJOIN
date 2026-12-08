@@ -109,7 +109,7 @@ assert scores['split'] == sys.argv[3]
 assert scores['embedding_device'] == os.environ['EMBED_DEVICE']
 if os.environ['REACTION_SET'] == 'haematologic':
     from verify_haematologic_inputs import verify_scores
-    verify_scores(scores, sys.argv[2], sys.argv[3])
+    verify_scores(scores, sys.argv[2], sys.argv[3], os.environ['EMBED_DEVICE'])
 else:
     assert scores['reactions'] == LIVER_REACTIONS
     if sys.argv[3] == 'test':

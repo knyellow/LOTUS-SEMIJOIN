@@ -576,6 +576,7 @@ class TestSemijoinPruning(unittest.TestCase):
         )
         baseline.REACTION_SET, baseline.REACTION_SETS = "test", {"test": ["A", "B"]}
         for model in ["e5", "biolord"]:
+            device = "cuda:0" if model == "e5" else "cpu"
             label_texts = [("query: " if model == "e5" else "") + label for label in ["A", "B"]]
 
             def embed(texts):
@@ -589,7 +590,9 @@ class TestSemijoinPruning(unittest.TestCase):
                 )
 
             rm = Mock(side_effect=embed)
-            rm.transformer = Mock(max_seq_length=128, tokenizer=FakeTokenizer(1 if model == "e5" else 2))
+            rm.transformer = Mock(
+                device=device, max_seq_length=128, tokenizer=FakeTokenizer(1 if model == "e5" else 2)
+            )
             rm.transformer.__getitem__ = Mock(
                 return_value=SimpleNamespace(auto_model=SimpleNamespace(config=SimpleNamespace()))
             )
@@ -609,10 +612,11 @@ class TestSemijoinPruning(unittest.TestCase):
                 ), contextlib.redirect_stdout(io.StringIO()) as score_log:
                     pruning.make_scores(
                         SimpleNamespace(
-                            model=model, n_articles=None, split="validation", device="cpu", output=root / "scores.json"
+                            model=model, n_articles=None, split="validation", device=device, output=root / "scores.json"
                         )
                     )
                 scores = pruning.load_scores(root / "scores.json")
+                self.assertEqual(scores["embedding_device"], device)
                 self.assertEqual(score_log.getvalue().strip(), "null_scores=4, affected_articles=2, qids=[1, 2]")
                 self.assertEqual(rm.call_count, 2)
                 self.assertEqual(rm.call_args_list[0].args[0], label_texts)
@@ -624,6 +628,30 @@ class TestSemijoinPruning(unittest.TestCase):
                 # The only gold positive has an invalid embedding: do not invent a cutoff.
                 with self.assertRaisesRegex(ValueError, "finite scores"):
                     pruning.calibrate(scores, 1.0)
+
+    def test_cuda_score_rejects_an_unexpected_model_device_before_embedding(self):
+        baseline = load_baseline()
+        baseline.load_articles = Mock(return_value=pd.DataFrame([{"_qid": 0, "abstract": "example"}]))
+        rm = Mock()
+        backend = Mock(return_value=rm)
+        with tempfile.TemporaryDirectory() as directory, patch.dict(
+            sys.modules,
+            {
+                "semijoin_baseline": baseline,
+                "lotus.models": SimpleNamespace(SentenceTransformersRM=backend),
+                "transformers": SimpleNamespace(AutoTokenizer=Mock()),
+            },
+        ):
+            path = Path(directory) / "scores.json"
+            for actual in ("cpu", "cuda:1"):
+                with self.subTest(actual=actual), self.assertRaisesRegex(ValueError, "requested cuda:0 but loaded on"):
+                    rm.transformer = SimpleNamespace(device=actual)
+                    pruning.make_scores(
+                        SimpleNamespace(model="e5", n_articles=None, split="test", device="cuda:0", output=path)
+                    )
+                backend.assert_called_with(model=pruning.MODELS["e5"], device="cuda:0", normalize_embeddings=True)
+                rm.assert_not_called()
+                self.assertFalse(path.exists())
 
     def test_score_command_preserves_existing_artifact_before_loading_models(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -966,6 +994,9 @@ class TestHaematologicInputs(unittest.TestCase):
             gold_sha = pruning.digest([row["gold_matches"] for row in scores["articles"]])
             with patch.dict(verification.GOLD_MATCHES_SHA256, {split: gold_sha}):
                 verification.verify_scores(scores, "biolord", split)
+                verification.verify_scores({**scores, "embedding_device": "cuda:0"}, "biolord", split, device="cuda:0")
+                with self.assertRaisesRegex(ValueError, "device"):
+                    verification.verify_scores(scores, "biolord", split, device="cuda:0")
                 for changed in (
                     {"reactions": baseline.LIVER_REACTIONS},
                     {"embedding_device": "cuda:0"},
@@ -1013,6 +1044,8 @@ if command == os.environ.get("SLEEP_STAGE"):
     (root / "sleeping_group").write_text(str(os.getpgrp()))
 with (root / "calls.jsonl").open("a") as trace:
     trace.write(json.dumps([command, *[arg.removeprefix(str(root) + "/") for arg in args]]) + "\\n")
+with (root / "visibility.jsonl").open("a") as trace:
+    trace.write(json.dumps(os.environ.get("CUDA_VISIBLE_DEVICES")) + "\\n")
 print(command, flush=True)
 if command == os.environ.get("SLEEP_STAGE"):
     time.sleep(0.5)
@@ -1064,6 +1097,18 @@ else:
             "run test_biolord_exp5.json --experiment 5 --calibration thresholds.json --policy conservative "
             "--output-dir experiment5_conservative",
         ]])
+
+    def test_gpu_mask_applies_only_to_validation_and_test_scoring(self):
+        gpu = "GPU-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+        visible = "0,1,2,3"
+        result = self.launch(5, EMBED_DEVICE="cuda:0", EMBED_GPU_UUID=gpu, CUDA_VISIBLE_DEVICES=visible)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        calls = self.calls()
+        self.assertEqual([call[0] for call in calls], ["score", "calibrate", "score", "run"])
+        for call in (calls[0], calls[2]):
+            self.assertEqual(call[call.index("--device") + 1], "cuda:0")
+        visibility = [json.loads(line) for line in (self.root / "visibility.jsonl").read_text().splitlines()]
+        self.assertEqual(visibility, [gpu, visible, gpu, visible])
 
     def test_failed_calibration_stops_following_stages_and_preserves_files(self):
         self.assertNotEqual(self.launch(3, N_ARTICLES="249").returncode, 0)
