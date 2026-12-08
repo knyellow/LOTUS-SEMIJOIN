@@ -222,10 +222,10 @@ threshold = finite_positive_scores[
 | 전체·gold 양성·선택 논문 수 | `n_articles`, `n_positive`, `n_selected` | `results[]`의 같은 이름 | 중복을 제거한 논문 단위 개수 |
 | LLM 호출 수 | `lm_calls` | `results[].lm_calls`, `lm_calls_kind` | 논리적 pair 판정 수. HTTP 재시도·토큰 수와 다릅니다. |
 | 정답 기준 P/R/F1 | `precision`, `recall`, `f1`, `tp`, `fp`, `fn` | `results[].vs_labels` | 같은 전체 test 정답 기준 |
-| 후보 라벨 RP@5·10·20 | — | `results[].panel_label_rank_precision` | 패널 정답이 있는 논문에서 실제 수락 라벨의 품질을 계산 |
+| 후보 라벨 RP·P·R·F1@5·10·20 | — | `results[].panel_label_topk` | 패널 정답이 있는 문서별 수락 라벨의 품질을 평균 |
 | Full Join 기준 일치도 | 실측 summary에 자동 출력 없음 | `results[].vs_join_full` | 1번 선택 ID를 읽어 비교하며, 1번을 제공하지 않으면 `null` |
 
-논문 단위 품질에서 gold 양성 논문을 선택하면 TP입니다. RP@K는 수락한 개별 라벨도 정답인지 확인합니다. 5번이 생략한 양성은 논문 단위 FN과 RP 0점으로 집계됩니다. [RP 정의와 1·2번 재집계 방법](NEGATIVE_PRUNING_RUNBOOK.ko.md#품질-집계)
+논문 단위 품질에서 gold 양성 논문을 선택하면 TP입니다. 라벨 top-k는 수락한 개별 라벨도 정답인지 확인합니다. 5번이 생략한 양성은 논문 단위 FN과 라벨 지표의 0점으로 집계됩니다. [top-k 정의와 1·2번 재집계 방법](NEGATIVE_PRUNING_RUNBOOK.ko.md#품질-집계)
 
 실측·replay의 `summary`는 반올림하지 않은 비율을 저장하고, 공통 `report.results[].vs_labels`는 기존 `prf()`로 소수 넷째 자리까지 반올림합니다. 최종 비교표의 품질은 공통 report 값으로 맞추고, 정수 TP·FP·FN은 그대로 비교합니다.
 

@@ -129,6 +129,12 @@ class TestStackOverflowSemiJoin(unittest.TestCase):
             [row["panel_label_rank_precision"] for row in result["results"]],
             [dict(rp_at_5=1.0, rp_at_10=1.0, rp_at_20=1.0)] * 5,
         )
+        expected_topk = {
+            "5": dict(rank_precision=1.0, precision=0.2, recall=1.0, f1=0.3333),
+            "10": dict(rank_precision=1.0, precision=0.1, recall=1.0, f1=0.1818),
+            "20": dict(rank_precision=1.0, precision=0.05, recall=1.0, f1=0.0952),
+        }
+        self.assertEqual([row["panel_label_topk"] for row in result["results"]], [expected_topk] * 5)
         self.assertEqual(proxy.read_json(report_args.output)["missing_experiments"], [5])
 
 

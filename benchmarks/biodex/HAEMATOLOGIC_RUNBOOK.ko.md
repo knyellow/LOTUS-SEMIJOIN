@@ -56,7 +56,7 @@ bash benchmarks/biodex/run_haematologic_suite.sh \
 
 모두 끝나면 `comparison.json`에서 다섯 live 결과의 `lm_calls`, `vs_labels`, `vs_join_full`, `total_wall_s`를 읽습니다. 두 replay는 4번의 저장 판정에 5번의 임계값을 적용한 보조 결과이므로 `total_wall_s`는 비워 둡니다. `completed_experiments.log`의 완료 순서와 `missing_experiments=[]`를 확인합니다. 5번에서 생략된 정답 양성은 `experiment5_conservative/summary.json`의 `n_positive_pruned`에서 확인합니다. 실행 로그에서 요청 오류·입력 잘림을, 점수 로그에서 `null_scores`를 확인합니다.
 
-같은 파일의 `results[].panel_label_rank_precision`에서 후보 라벨 RP@5·10·20을 읽습니다. 1·2번의 라벨별 `*_join.csv`와 3~5번의 `articles.json`·test 점수 JSON을 보관하면 타이머 밖에서 다시 계산할 수 있습니다. 후보가 10개라 RP@10과 RP@20은 같습니다. [공통 계산 기준](NEGATIVE_PRUNING_RUNBOOK.ko.md#품질-집계)
+같은 파일의 `results[].panel_label_topk`에서 후보 라벨 RP·P·R·F1@5·10·20을 읽습니다. 1·2번의 라벨별 `*_join.csv`와 3~5번의 `articles.json`·test 점수 JSON을 보관하면 타이머 밖에서 다시 계산할 수 있습니다. [공통 계산 기준](NEGATIVE_PRUNING_RUNBOOK.ko.md#품질-집계)
 
 ## GPU 임베딩 시간 별도 측정
 
