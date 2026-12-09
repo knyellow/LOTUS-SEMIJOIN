@@ -256,6 +256,55 @@ class TestSemijoinPruning(unittest.TestCase):
             self.assertEqual(result["results"][-1]["mode"], "replay")
             self.assertNotIn("test_wall_s", result["results"][-1])
 
+    def test_suite_replay_requires_the_ordering_source_and_its_live_policy(self):
+        with tempfile.TemporaryDirectory() as directory, contextlib.redirect_stdout(io.StringIO()):
+            root = Path(directory)
+            baseline, args = self.report_fixture(root, timed=True, panel="liver")
+            args.require_both_pruning_policies = True
+            calibration = root / "thresholds.json"
+            scores, conservative = args.runs[-1]
+            retain_95 = root / "experiment5_retain_95"
+            with patch.dict(sys.modules, {"semijoin_baseline": baseline}):
+                pruning.run(SimpleNamespace(scores=scores, output_dir=retain_95, experiment=5, threshold=None,
+                                            calibration=calibration, policy="retain_95"))
+                args.runs.append((scores, retain_95))
+                replay = root / "replay.json"
+                wrong = root / "wrong_source.json"
+                replay_args = SimpleNamespace(scores=scores, source_dir=conservative, threshold=None,
+                                              calibration=calibration, policy="retain_95", output=wrong)
+                args.replay = [wrong]
+                pruning.replay(replay_args)
+                with self.assertRaisesRegex(ValueError, "ordering-only live run"):
+                    pruning.report(args)
+                replay_args.scores, replay_args.source_dir = args.runs[1]  # BioLORD ordering (experiment 4).
+                args.replay = [replay]
+                replay_args.output = replay
+                pruning.replay(replay_args)
+                saved = pruning.read_json(replay)
+                summary = saved["summary"]
+                origin = summary["threshold_source"]
+                for changes in ({"threshold": 0.71}, {"threshold_source": {**origin, "policy": "unknown"}},
+                                {"threshold_source": {**origin, "calibration_sha256": "another calibration"}}):
+                    with self.subTest(changes=changes):
+                        pruning.save_json(replay, {**saved, "summary": {**summary, **changes}})
+                        with self.assertRaisesRegex(ValueError, "distinct live pruning policy"):
+                            pruning.report(args)
+                pruning.save_json(replay, saved)
+                args.replay = [replay, replay]
+                with self.assertRaisesRegex(ValueError, "distinct live pruning policy"):
+                    pruning.report(args)
+                args.replay = [replay]
+                pruning.report(args)
+                rows = pruning.read_json(args.output)["results"]
+                self.assertEqual([r["threshold_source"]["policy"] for r in rows if r["mode"] == "replay"],
+                                 ["retain_95"])
+                replay_args.policy = "conservative"
+                replay_args.output = root / "conservative_replay.json"
+                pruning.replay(replay_args)
+                args.replay.append(replay_args.output)
+                args.output = root / "both.json"
+                pruning.report(args)  # The two policies can legitimately have the same numeric cutoff.
+
     def test_report_rejects_incomplete_or_invalid_timing_artifacts(self):
         with tempfile.TemporaryDirectory() as directory, contextlib.redirect_stdout(io.StringIO()):
             root = Path(directory)

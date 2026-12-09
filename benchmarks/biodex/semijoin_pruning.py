@@ -870,11 +870,13 @@ def report(args, *, benchmark=None, scoring=BIODEX_SCORING) -> None:
         threshold_from_args(SimpleNamespace(experiment=manifest["experiment"], threshold=manifest["threshold"],
                                             calibration=None), scores, scoring)
         live.append((manifest, records, summary, directory, scores))
-    pruning_sources = [manifest.get("threshold_source") or {} for manifest, *_ in live if manifest["experiment"] == 5]
-    validation_sources = [source for source in pruning_sources if source.get("kind") == "validation_calibration"]
+    pruning_gates = [(manifest["threshold"], manifest.get("threshold_source") or {})
+                     for manifest, *_ in live if manifest["experiment"] == 5]
+    validation_sources = [source for _, source in pruning_gates if source.get("kind") == "validation_calibration"]
     missing_policies = sorted(PRUNING_TARGETS.keys() - {source.get("policy") for source in validation_sources})
-    if getattr(args, "require_both_pruning_policies", False):
-        if missing_policies or len(pruning_sources) != len(PRUNING_TARGETS):
+    strict_suite = getattr(args, "require_both_pruning_policies", False)
+    if strict_suite:
+        if missing_policies or len(pruning_gates) != len(PRUNING_TARGETS):
             raise ValueError("The suite requires one live experiment 5 result per validation policy: conservative and retain_95.")
         calibrations = {source.get("calibration_sha256") for source in validation_sources}
         if len(calibrations) != 1 or not all(calibrations):
@@ -1002,6 +1004,13 @@ def report(args, *, benchmark=None, scoring=BIODEX_SCORING) -> None:
             raise ValueError("Replay source is ambiguous; supply only its original live run.")
         manifest, records, _, _, scores = sources[0]
         summary = saved["summary"]
+        if strict_suite:
+            if manifest["experiment"] not in pruning_experiments - {5}:
+                raise ValueError("Suite replay must use the ordering-only live run for the pruning model.")
+            gate = (summary["threshold"], summary.get("threshold_source"))
+            if gate not in pruning_gates:
+                raise ValueError("Each suite replay must match a distinct live pruning policy, calibration and threshold.")
+            pruning_gates.remove(gate)
         threshold_from_args(SimpleNamespace(experiment=5, threshold=summary["threshold"], calibration=None), scores, scoring)
         replayed = apply_gate(scores, records, summary["threshold"])
         if (saved["articles"] != replayed or summary.get("experiment") != 5 or summary.get("replay") is not True

@@ -69,7 +69,7 @@ bash benchmarks/stackoverflow/run_suite.sh \
 
 각 실측은 새 70B 서버, Python 프로세스, 결과 폴더를 씁니다. 1번 체크포인트와 세 test 점수 파일은 각각 자기 실측에만 사용합니다. **주 비교는 `test_wall_s`입니다.** 5번의 공통 validation 준비를 마친 뒤 각 조건의 test 점수 생성부터 생략·LLM 판정·저장까지 따로 잽니다. 3·5번의 외부 시간에는 점수 파일·입력·정답 대조와 각 점수 생성 직후의 70B 상태 확인이 포함됩니다. 공통 준비, 서버 기동·구간 전환·종료 확인, 다운로드·실행 전 원자료 감사, 사후 집계는 test 시간 밖입니다. 같은 서버의 OS 파일 캐시와 부하 변동은 남습니다. 새 BioDEX 두 패널에도 같은 측정 범위를 적용합니다. 개선율은 각 벤치마크의 baseline과 비교합니다.
 
-## GPU 임베딩 시간 별도 측정
+## 과거 CPU 실측용 부록 · GPU 단독 점수 시간
 
 이 절은 **기존 CPU 실측의 점수 생성 시간과 비교할 때** 사용합니다. 현재 GPU 본 실험의 점수 생성 시간은 본 실험 타이머에 기록됩니다. 보조 측정은 70B 서버가 모두 내려간 상태에서 같은 실험의 `input/input.json`과 고정 E5 캐시로 진행합니다. 할당된 빈 GPU 한 장에서 test 점수를 3번용과 5번용으로 각각 계산하고, 5번의 validation 전체도 계산합니다. 이 단계는 점수 생성과 임계값 보정만 수행합니다.
 
@@ -126,4 +126,4 @@ CPU 본 실험과 GPU 보조 폴더에서 이름이 같은 `test_e5_wall_s.txt`,
 - 1·2·3번 시간은 `experiment{1,2,3}_total_wall_s.txt`, 두 5번 test 시간은 `experiment5_test_wall_s.txt`·`experiment5_retain_95_test_wall_s.txt`에 있습니다. 공통 준비는 `experiment5_preparation_wall_s.txt`에 기록합니다. 실패한 구간의 타이머는 부분 실행 기록으로 보존합니다.
 - 5번에서 생략한 정답 양성 수는 `experiment5/summary.json`·`experiment5_retain_95/summary.json`의 `n_positive_pruned`, 정책별 validation 보존율은 `thresholds.json`에서 확인합니다. 생략 규칙으로만 잃은 양성은 3번과 해당 정책의 replay가 선택한 양성 ID를 대조합니다.
 - `experiment*_server.log`에서 요청 오류·입력 잘림을, 점수 로그에서 `null_scores`를 확인합니다. 완료 표시가 없거나 실패하면 해당 단계의 로그와 지금까지 나온 결과를 보존합니다. 새로 실측할 때는 새 출력 폴더를 사용합니다.
-- 예약이 끝나기 전에 `input/`을 포함한 결과 폴더 전체를 지속 저장소에 보관합니다. 다운로드에 사용할 호스트에서 아카이브와 체크섬을 읽을 수 있는지 확인하고 접근 가능한 호스트·절대경로·파일 크기·SHA-256을 전달합니다. 모델 파일·인증 정보는 백업에서 제외합니다. [백업 명령](../biodex/HAEMATOLOGIC_RUNBOOK.ko.md#결과-백업)
+- 실행 전 GPU 노드와 다른 수신 서버의 백업 경로를 확인합니다. 서버 AI가 런처 밖에서 10분마다 `input/`을 포함한 결과 폴더 전체를 동기화하고, 각 실측 완료·실패·중단 직후에도 즉시 복사합니다. 두 replay와 `comparison.json`까지 최종 동기화한 뒤 백업 작업을 종료합니다. 수신 서버에서 아카이브와 체크섬을 검증해 호스트·절대경로·파일 크기·SHA-256을 전달합니다. 모델 파일·인증 정보는 백업에서 제외합니다. [공통 동기화·검증 절차](../biodex/HAEMATOLOGIC_RUNBOOK.ko.md#결과-백업)
