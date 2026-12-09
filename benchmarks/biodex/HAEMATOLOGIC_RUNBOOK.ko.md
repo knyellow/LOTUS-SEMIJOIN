@@ -1,6 +1,6 @@
 # BioDEX 혈액 패널 실험 1~5 실행
 
-간 패널 실측과 같은 논문·질문·모델을 사용하고, 대상 라벨만 BioDEX 혈액 관련 반응 10개로 바꿉니다. 실행 순서는 **1→2→3→4→5**입니다. 각 실험 전에 같은 설정으로 새 70B 프로세스를 띄우고, 해당 실험이 끝나면 종료합니다.
+간 패널 실측과 같은 논문·질문·모델을 사용하고, 대상 라벨만 BioDEX 혈액 관련 반응 10개로 바꿉니다. 실행 순서는 **1→2→3→4→5(100%)→5(95%), 총 6회 실측**입니다. 각 실측 전에 같은 설정으로 새 70B 프로세스를 띄우고, 해당 실측이 끝나면 종료합니다.
 
 서버에 연결된 AI에게 작업을 맡길 때는 [실행 프롬프트](HAEMATOLOGIC_SERVER_AI_PROMPT.ko.md)를 전달합니다.
 
@@ -12,7 +12,7 @@
 | 질문과 출력 | 기존 `paper` 질문, `fulltext_processed[:8000]`, temperature 0, max output 256. LLM 배치와 조기 종료 워커는 각각 8, Full Join은 논문 10편씩 단일 shard로 처리합니다. |
 | LLM | 같은 노드의 **Llama 3.1 70B Instruct Q4_K_M**, llama.cpp b13004(`a105b192`), GPU offload 99, 총 context 65,536, 슬롯 8개, Flash Attention, K·V 캐시 q8_0. 런처가 모델 SHA와 빌드 버전을 검사합니다. |
 | Proxy | 실험 3의 E5와 4·5의 BioLORD 임베딩은 `EMBED_GPU_UUID`로 고정한 GPU 한 장에서 계산합니다. 이전과 같은 tokenizer와 겹치지 않는 공통 최대 128토큰 초록 조각을 사용하며, 라벨마다 조각 cosine의 최댓값을 사용합니다. |
-| Pruning | 실험 5는 validation 양성을 모두 통과시키는 보수적 임계값으로 실측합니다. 최소 95%를 통과시키는 정책은 후속 replay로 계산합니다. 간 패널 임계값을 가져오지 않습니다. |
+| Pruning | 혈액 패널 validation에서 양성 100%를 남기는 `conservative`와 최소 95%를 남기는 `retain_95`를 함께 확정합니다. 두 임계값을 같은 test에서 각각 실측합니다. |
 
 기존 실측 환경은 Python 3.11.18, PyTorch 2.9.1+cu128, sentence-transformers 3.4.1, transformers 4.57.1, tokenizers 0.22.1, datasets 5.0.1, huggingface-hub 0.36.0, pyarrow 21.0.0, numpy 1.26.4, pandas 2.3.3, litellm 1.80.0입니다. 이 환경을 활성화하고 저장소 루트에서 `python -m pip install --no-deps -e .`를 실행합니다. 런처가 설치된 버전과 실제 LOTUS import 경로를 확인합니다.
 
@@ -55,13 +55,17 @@ bash benchmarks/biodex/run_haematologic_suite.sh \
 | 2. 고정 순서 + 조기 종료 | 자기 폴더에서 새 판정·저장. 1번의 체크포인트와 판정을 읽지 않습니다. | `experiment2_total_wall_s.txt` |
 | 3. E5 정렬 + 조기 종료 | E5 test 점수 생성 → 새 LLM 판정·저장 | `experiment3_workflow/total_wall_s.txt` |
 | 4. BioLORD 정렬 + 조기 종료 | BioLORD test 점수 생성 → 새 LLM 판정·저장 | `experiment4_workflow/total_wall_s.txt` |
-| 5. BioLORD + 보수적 pruning | 준비는 BioLORD validation 점수 생성과 임계값 확정. Test는 새 BioLORD test 점수 생성, 생략·새 LLM 판정·저장 | `experiment5_conservative_workflow/preparation_wall_s.txt` · `test_wall_s.txt` |
+| 5번 공통 준비 | BioLORD validation 점수 생성·검증과 두 임계값 저장 | `experiment5_conservative_workflow/preparation_wall_s.txt` |
+| 5. BioLORD + 100% pruning | 새 `test_biolord_exp5.json` → 100% 정책 적용·새 LLM 판정·저장 | `experiment5_conservative_workflow/test_wall_s.txt` |
+| 5. BioLORD + 95% pruning | 새 `test_biolord_exp5_retain_95.json` → 95% 정책 적용·새 LLM 판정·저장 | `experiment5_retain_95_workflow/test_wall_s.txt` |
 
-**1~5번은 test 처리 시간으로 비교합니다.** 1~4번은 각 실행의 외부 타이머 값을 사용합니다. 5번의 준비가 끝나면 같은 BioLORD와 같은 GPU로 새 test 점수를 계산하고, 고정한 임계값을 적용합니다. 준비와 test의 외부 실측값을 더해 5번의 최초 사용 비용을 보고합니다. 3~5번의 외부 시간에는 점수 파일 검증과 각 점수 생성 직후 70B 상태 확인도 포함합니다. 서버 기동과 구간 전환·종료 확인, 최초 다운로드·실행 전 입력 확인, 실측 후 replay·집계는 시간 밖입니다. 중단되면 집계 전에 결과 폴더를 보존합니다.
+**여섯 실측의 `test_wall_s`를 비교합니다.** 5번은 validation에서 두 임계값을 `thresholds.json`에 한 번 저장한 뒤 같은 BioLORD와 같은 GPU에서 정책별 test 점수를 새로 계산합니다. 3~5번의 test 시간에는 점수 검증과 점수 생성 직후 70B 상태 확인도 들어갑니다. 5번 공통 준비, 서버 기동·구간 전환·종료 확인, 최초 다운로드, 실행 전 입력 확인, 사후 replay·집계는 두 test 타이머 밖입니다. 중단되면 집계 전에 결과 폴더를 보존합니다.
 
 각 실행은 별도 프로세스·체크포인트·점수 파일을 사용합니다. 이전 70B의 요청 KV 캐시는 실험 간 공유하지 않습니다. 미리 준비한 모델·데이터와 OS 파일 캐시는 공유됩니다. 새 간 패널도 같은 절차로 측정합니다. 패널별 개선율은 각 패널 안에서 비교합니다. 패널 간 절대 시간에는 반응 라벨과 판정 결과 차이도 반영됩니다. [간 패널의 이전 측정](HISTORICAL_70B_RESULTS.ko.md)
 
-모두 끝나면 `comparison.json`에서 다섯 live 결과의 `lm_calls`, `vs_labels`, `vs_join_full`, `test_wall_s`를 읽습니다. 5번은 `preparation_wall_s`와 `first_use_wall_s`도 함께 확인합니다. `total_wall_s`는 `first_use_wall_s`와 같은 값입니다. 1~4번의 별도 준비 비용은 `0`, 두 replay의 시간 필드는 모두 `null`입니다. `completed_experiments.log`의 완료 순서와 `missing_experiments=[]`를 확인합니다. 5번에서 생략된 정답 양성은 `experiment5_conservative/summary.json`의 `n_positive_pruned`에서 확인합니다. 실행 로그와 5번 workflow의 `preparation.log`에서 실패를, LLM 로그에서 입력 잘림을, 점수 로그에서 `null_scores`를 확인합니다.
+`comparison.json`에서 실측 6개와 보조 replay 2개, `missing_experiments=[]`, `missing_pruning_policies=[]`를 확인합니다. `completed_experiments.log`에는 `experiment5 completed`와 `experiment5_retain_95 completed`가 모두 있어야 합니다. 실측은 `lm_calls`, `vs_labels`, `vs_join_full`, `test_wall_s`를 보고, 5번은 `threshold_source.policy`로 두 행을 구분합니다. `preparation_wall_s`는 공통 준비를 한 번 잰 값입니다. 두 행에 같은 값이 있어도 한 번만 셉니다. 정책별 생략 양성은 `experiment5_conservative/summary.json`과 `experiment5_retain_95/summary.json`의 `n_positive_pruned`에서 확인합니다. 실행 로그에서 실패, LLM 로그에서 입력 잘림, 점수 로그에서 `null_scores`를 확인합니다.
+
+Replay는 4번의 저장 판정을 고정한 채 두 임계값을 적용해 생략 효과만 비교합니다. 호출 수는 저장 기록에 근거한 모의 비용이고 시간 필드는 `null`입니다. 실제 정책별 품질과 처리시간은 각각 새로 호출한 두 5번 실측에서 확인합니다.
 
 같은 파일의 `results[].panel_label_topk`에서 후보 라벨 RP·P·R·F1@5·10·20을 읽습니다. 1·2번의 라벨별 `*_join.csv`와 3~5번의 `articles.json`·test 점수 JSON을 보관하면 타이머 밖에서 다시 계산할 수 있습니다. [공통 계산 기준](NEGATIVE_PRUNING_RUNBOOK.ko.md#품질-집계)
 
@@ -119,7 +123,7 @@ export GPU_RESULTS='/absolute/path/to/new_gpu_score_run'
 
 1. 대응하는 CPU·GPU 점수 JSON에서 입력·조각 해시, 라벨, 모델·tokenizer, 논문별 ID·gold가 일치하는지 확인합니다. `null_scores`와 유효 점수의 최대 절대 차이도 기록합니다.
 2. 기존 `ordering()`으로 test 논문별 평가 순서가 달라진 수를 기록합니다. 5번은 각 장치의 validation에서 정한 임계값을 적용하고, 각 정책에서 생략 논문 ID와 생략된 정답 양성 수를 비교합니다.
-3. 순서와 보수적 생략 결정이 같으면 대응하는 CPU 점수 시간을 GPU 점수 시간으로 바꾼 값을 **추정치**로 표시할 수 있습니다. 5번의 test 추정에는 test 점수 시간만 대입합니다. 준비와 test를 포함한 최초 사용 비용을 추정할 때는 validation과 test 점수 시간을 모두 대입합니다. 두 구간을 한 번에 잰 과거 기록은 당시 범위의 전체 시간 추정에 사용합니다. GPU 보조 시간은 70B가 없는 상태에서 잽니다. 순서나 생략 결정이 달라졌다면 점수 생성 시간과 달라진 건수만 보고합니다. 장치 자체의 속도 차이가 주 결론이라면 70B를 내린 동일 환경에서 CPU 점수 생성도 다시 짝지어 잽니다.
+3. 순서와 생략 결정이 같으면 대응하는 CPU test 점수 시간을 GPU test 점수 시간으로 바꾼 값을 **추정치**로 표시할 수 있습니다. 5번의 오래된 전체 시간에서 validation 점수 생성과 임계값 보정을 빼고 대입합니다. GPU 보조 시간은 70B가 없는 상태의 점수 생성 시간입니다. 순서나 생략 결정이 달라졌다면 점수 생성 시간과 달라진 건수를 보고합니다. 장치 자체의 속도 차이가 주 결론이라면 70B를 내린 같은 환경에서 CPU 점수 생성도 짝지어 잽니다.
 
 GPU UUID·장치 로그·네 점수 JSON·타이머·보정 파일·비교 결과를 본 실험 폴더와 함께 백업합니다.
 
@@ -129,7 +133,7 @@ GPU UUID·장치 로그·네 점수 JSON·타이머·보정 파일·비교 결�
 
 예약 종료 전에 완료 또는 중단된 결과와 로그를 기존 지속 저장소로 복사합니다. 노드 예약이 끝나도 읽을 수 있는 위치를 사용합니다. 본 실험 폴더와 GPU 보조 측정 폴더가 분리되어 있다면 각각 아래 명령으로 보관합니다. 가중치 파일이나 인증 정보는 아카이브에 추가하지 않습니다.
 
-완료본에는 1·2번의 라벨별 `*_join.csv`, 실행한 각 proxy 실험의 `articles.json`과 test 점수 JSON, 보정·replay·비교 결과, 서버·실험 로그와 타이머가 있어야 합니다. 다운로드에 사용할 호스트에서 아카이브와 체크섬 파일을 읽을 수 있는지 예약 종료 전에 확인합니다. 전달할 때는 접근 가능한 호스트와 두 파일의 절대경로, 파일 크기·SHA-256, 실제 다운로드 방법을 함께 적습니다.
+완료본에는 1·2번의 라벨별 `*_join.csv`, 각 proxy 실측의 `articles.json`과 test 점수 JSON, 두 5번 결과 폴더, 공통 validation 점수와 `thresholds.json`, replay·비교 결과, 서버·실험 로그와 타이머가 있어야 합니다. 다운로드에 사용할 호스트에서 아카이브와 체크섬 파일을 읽을 수 있는지 예약 종료 전에 확인합니다. 전달할 때는 접근 가능한 호스트와 두 파일의 절대경로, 파일 크기·SHA-256, 실제 다운로드 방법을 함께 적습니다.
 
 ```bash
 (

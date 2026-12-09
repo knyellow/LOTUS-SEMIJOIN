@@ -60,33 +60,42 @@ prepare_pruning() {
   test -s "$R/thresholds.json"
 }
 workflow() {
-  local number="$1" test_scores=test_e5
-  local -a policy=()
+  local number="$1" name="$2" test_scores=test_e5 policy=conservative
+  local -a calibration=()
   if [ "$number" = 5 ]; then
     test_scores=test_e5_exp5
-    policy=(--calibration "$R/thresholds.json" --policy conservative)
+    if [ "$name" = experiment5_retain_95 ]; then
+      test_scores=test_e5_exp5_retain_95
+      policy=retain_95
+    fi
+    calibration=(--calibration "$R/thresholds.json" --policy "$policy")
   fi
   score test "$test_scores"
-  /usr/bin/time -f '%e' -o "$R/experiment${number}_llm_wall_s.txt" \
+  /usr/bin/time -f '%e' -o "$R/${name}_llm_wall_s.txt" \
     python -m stackoverflow.semijoin run "$R/$test_scores.json" --experiment "$number" \
-    "${policy[@]}" --output-dir "$R/experiment$number" > "$R/experiment${number}_llm.log" 2>&1
+    "${calibration[@]}" --output-dir "$R/$name" > "$R/${name}_llm.log" 2>&1
 }
 export -f stack_cli score prepare_pruning workflow check_embedding_server embedding_server_gpus
 
 baseline_subdir=llama3.1-70b/stackoverflow/tag/n=250
-for experiment in 1 2 3 5; do
-  name="experiment$experiment"
+for run in 1 2 3 5 5_retain_95; do
+  experiment="${run%%_*}"
+  name="experiment$run"
   start_server "$name"
   preflight "$name"
   if [ "$experiment" = 1 ]; then probe_embedding_gpu e5 stackoverflow; fi
   check_embedding_context
   check_embedding_server "${name}_before_start"
   timer="$R/${name}_total_wall_s.txt"
-  if [ "$experiment" = 5 ]; then
+  if [ "$run" = 5 ]; then
+    # One validation run fixes both thresholds before either test timer starts.
     run_job "$R/${name}_prepare.log" \
       /usr/bin/time -f '%e' -o "$R/${name}_preparation_wall_s.txt" bash -euo pipefail -c 'prepare_pruning'
     check_embedding_context
     check_embedding_server "${name}_after_preparation"
+  fi
+  if [ "$experiment" = 5 ]; then
+    test -s "$R/thresholds.json"
     timer="$R/${name}_test_wall_s.txt"
   fi
   if [ "$experiment" -le 2 ]; then
@@ -97,7 +106,7 @@ for experiment in 1 2 3 5; do
     test -s "$R/$name/$baseline_subdir/summary_$mode.json"
   else
     run_job "$R/$name.log" /usr/bin/time -f '%e' -o "$timer" \
-      bash -euo pipefail -c 'workflow "$1"' -- "$experiment"
+      bash -euo pipefail -c 'workflow "$1" "$2"' -- "$experiment" "$name"
     test -s "$R/$name/summary.json"
     test -s "$R/$name/articles.json"
   fi
@@ -116,5 +125,7 @@ stack_cli report --scores "$R/test_e5.json" \
   --baseline-summary "$R/experiment2/$baseline_subdir/summary_early.json" \
   --run "$R/test_e5.json" "$R/experiment3" \
   --run "$R/test_e5_exp5.json" "$R/experiment5" \
+  --run "$R/test_e5_exp5_retain_95.json" "$R/experiment5_retain_95" \
   --replay "$R/experiment5_conservative_replay.json" \
-  --replay "$R/experiment5_retain_95_replay.json" --timing-root "$R" --output "$R/comparison.json"
+  --replay "$R/experiment5_retain_95_replay.json" --require-both-pruning-policies \
+  --timing-root "$R" --output "$R/comparison.json"

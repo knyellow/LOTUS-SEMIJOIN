@@ -65,7 +65,7 @@ measure_score validation_biolord --model biolord --split validation
 | BioLORD test | | | `test_biolord.*`, `test_biolord_wall_s.txt` |
 | BioLORD validation | | | `validation_biolord.*`, `validation_biolord_wall_s.txt` |
 
-표의 전체 점수 생성 시간은 명령 시작부터 JSON 저장과 프로세스 종료까지 잰 값입니다. 내부 `embedding_time_s`에는 모델·토크나이저 로딩, 초록 분할, 임베딩, 유사도 계산이 포함됩니다. 세 조건은 점수 생성만 단독 측정합니다. 새 5번 test 처리 시간에 GPU 시간을 대입할 때는 test 점수 생성 시간만 교체하고, 준비와 test를 포함하는 최초 사용 비용을 추정할 때는 두 점수 생성 시간을 교체합니다. 이전의 준비 포함 전체 시간도 같은 범위의 추정에 사용할 수 있습니다. 보정·pruning·LLM 판정까지 포함한 직접 측정은 본 실험 절차를 따릅니다. [구간별 시간 확인](NEGATIVE_PRUNING_RUNBOOK.ko.md#시간과-순위-확인)
+표는 점수 생성 명령의 시작부터 JSON 저장과 프로세스 종료까지 잰 값입니다. 내부 `embedding_time_s`에는 모델·토크나이저 로딩, 초록 분할, 임베딩, 유사도 계산이 포함됩니다. 이전 실측의 5번 test 시간을 추정할 때는 전체 시간에서 validation 점수 생성과 임계값 보정을 뺀 후, CPU test 점수 생성 시간만 GPU 단독 시간으로 교체합니다. 정책별 test 처리의 직접 측정은 각 5번 live 실험을 사용합니다. [구간별 시간 확인](NEGATIVE_PRUNING_RUNBOOK.ko.md#시간과-순위-확인)
 
 <details>
 <summary>2026-12-05 서버 실행의 입력·초록 조각 해시</summary>

@@ -40,7 +40,7 @@ class TestStackOverflowSemiJoin(unittest.TestCase):
         )
         self.assertEqual(text, "A title\n\nVisible\n\nif x < limit:\n    print(x)\nlink")
 
-    def test_gold_is_separate_and_report_has_four_live_methods(self):
+    def test_gold_is_separate_and_report_times_both_live_pruning_policies(self):
         root, adapter, proxy = self.root, self.adapter, self.proxy
         tags = adapter.REACTION_SETS[adapter.REACTION_SET]
         posts = [
@@ -91,7 +91,8 @@ class TestStackOverflowSemiJoin(unittest.TestCase):
 
         self.baseline.pairwise_join = Mock(side_effect=pair)
         self.baseline.semi_join = Mock(side_effect=full)
-        for key, split in (("test3", "test"), ("test5", "test"), ("validation5", "validation")):
+        for key, split in (("test3", "test"), ("test5", "test"), ("test5_retain_95", "test"),
+                           ("validation5", "validation")):
             proxy.save_json(root / f"{key}.json", stack_scores(split))
         with self.assertRaises(ValueError):
             proxy.load_scores(root / "test3.json")  # BioDEX CLI rejects Stack Overflow scores.
@@ -120,10 +121,12 @@ class TestStackOverflowSemiJoin(unittest.TestCase):
             calibration = root / "thresholds.json"
             proxy.calibrate_file(SimpleNamespace(scores=root / "validation5.json", output=calibration), scoring=self.scoring)
             runs = []
-            for number in (3, 5):
-                scores, output = root / f"test{number}.json", root / f"experiment{number}"
+            for number, suffix, policy in ((3, "", "conservative"), (5, "", "conservative"),
+                                           (5, "_retain_95", "retain_95")):
+                name = f"{number}{suffix}"
+                scores, output = root / f"test{name}.json", root / f"experiment{name}"
                 proxy.run(SimpleNamespace(scores=scores, output_dir=output, experiment=number, threshold=None,
-                                          calibration=calibration if number == 5 else None, policy="conservative"),
+                                          calibration=calibration if number == 5 else None, policy=policy),
                           benchmark=adapter, scoring=self.scoring)
                 runs.append((scores, output))
             replay, report = root / "replay.json", root / "comparison.json"
@@ -135,11 +138,13 @@ class TestStackOverflowSemiJoin(unittest.TestCase):
                 "experiment3_total_wall_s.txt": "41.23",
                 "experiment5_preparation_wall_s.txt": "10.12",
                 "experiment5_test_wall_s.txt": "28.23",
+                "experiment5_retain_95_test_wall_s.txt": "24.11",
             }
             for name, seconds in timers.items():
                 (root / name).write_text(seconds + "\n", encoding="utf-8")
             report_args = SimpleNamespace(scores=runs[0][0], runs=runs, baseline_summary=paths,
-                                          replay=[replay], output=report, timing_root=root)
+                                          replay=[replay], output=report, timing_root=root,
+                                          require_both_pruning_policies=True)
             completed = root / "completed_experiments.log"
             completed.write_text("experiment1 completed\nexperiment2 completed\nexperiment3 completed\n",
                                  encoding="utf-8")
@@ -148,28 +153,50 @@ class TestStackOverflowSemiJoin(unittest.TestCase):
             self.assertFalse(report.exists())
             with completed.open("a", encoding="utf-8") as stream:
                 stream.write("experiment5 completed\n")
+            with self.assertRaisesRegex(ValueError, "retain_95.*completion"):
+                proxy.report(report_args, benchmark=adapter, scoring=self.scoring)
+            with completed.open("a", encoding="utf-8") as stream:
+                stream.write("experiment5_retain_95 completed\n")
             proxy.report(report_args, benchmark=adapter, scoring=self.scoring)
+            report_args.runs = runs[:2]
+            report_args.output = root / "missing-live-95.json"
+            with self.assertRaisesRegex(ValueError, "one live experiment 5 result per validation policy"):
+                proxy.report(report_args, benchmark=adapter, scoring=self.scoring)
+            other_calibration = root / "other-thresholds.json"
+            proxy.save_json(other_calibration, {**proxy.read_json(calibration), "validation_input_sha256": "different"})
+            scores, _ = runs[-1]
+            other_output = root / "other_live_95"
+            proxy.run(SimpleNamespace(scores=scores, output_dir=other_output, experiment=5, threshold=None,
+                                      calibration=other_calibration, policy="retain_95"),
+                      benchmark=adapter, scoring=self.scoring)
+            report_args.runs = [*runs[:2], (scores, other_output)]
+            with self.assertRaisesRegex(ValueError, "same validation calibration"):
+                proxy.report(report_args, benchmark=adapter, scoring=self.scoring)
+            report_args.require_both_pruning_policies = False
             report_args.runs = runs[:1]
             report_args.output = root / "missing-live-5.json"
             proxy.report(report_args, benchmark=adapter, scoring=self.scoring)
         result = proxy.read_json(report)
         self.assertEqual(result["not_applicable_experiments"], [4])
         self.assertEqual(result["missing_experiments"], [])
-        self.assertEqual([row["lm_calls"] for row in result["results"]], [20, 11, 11, 1, 1])
-        self.assertEqual([row["preparation_wall_s"] for row in result["results"]], [0, 0, 0, 10.12, None])
-        self.assertEqual([row["test_wall_s"] for row in result["results"]], [100.0, 47.11, 41.23, 28.23, None])
-        self.assertEqual([row["first_use_wall_s"] for row in result["results"]], [100.0, 47.11, 41.23, 38.35, None])
+        self.assertEqual(result["missing_pruning_policies"], [])
+        self.assertEqual([row["threshold_source"]["policy"] for row in result["results"] if row["experiment"] == 5],
+                         ["conservative", "retain_95", "retain_95"])
+        self.assertEqual([row["lm_calls"] for row in result["results"]], [20, 11, 11, 1, 1, 1])
+        self.assertEqual([row["preparation_wall_s"] for row in result["results"]], [0, 0, 0, 10.12, 10.12, None])
+        self.assertEqual([row["test_wall_s"] for row in result["results"]], [100.0, 47.11, 41.23, 28.23, 24.11, None])
+        self.assertEqual([row["first_use_wall_s"] for row in result["results"]], [100.0, 47.11, 41.23, 38.35, 34.23, None])
         self.assertTrue(all(row["vs_labels"]["f1"] == 1.0 for row in result["results"]))
         self.assertEqual(
             [row["panel_label_rank_precision"] for row in result["results"]],
-            [dict(rp_at_5=1.0, rp_at_10=1.0, rp_at_20=1.0)] * 5,
+            [dict(rp_at_5=1.0, rp_at_10=1.0, rp_at_20=1.0)] * 6,
         )
         expected_topk = {
             "5": dict(rank_precision=1.0, precision=0.2, recall=1.0, f1=0.3333),
             "10": dict(rank_precision=1.0, precision=0.1, recall=1.0, f1=0.1818),
             "20": dict(rank_precision=1.0, precision=0.05, recall=1.0, f1=0.0952),
         }
-        self.assertEqual([row["panel_label_topk"] for row in result["results"]], [expected_topk] * 5)
+        self.assertEqual([row["panel_label_topk"] for row in result["results"]], [expected_topk] * 6)
         self.assertEqual(proxy.read_json(report_args.output)["missing_experiments"], [5])
 
 

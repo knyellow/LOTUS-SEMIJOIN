@@ -1,6 +1,6 @@
 # BioDEX 간 패널 실험 1~5 실행
 
-**1→2→3→4→5를 한 번씩 새로 측정합니다.** 간·혈액 패널은 같은 [BioDEX 실행기](run_biodex_suite.sh)를 사용합니다. 각 실험은 새 70B 프로세스와 독립적인 결과 폴더에서 시작합니다. 주 시간 비교에는 이번 실행의 `test_wall_s`를 사용합니다. [이전 간 패널 실측](HISTORICAL_70B_RESULTS.ko.md)은 출처와 측정 범위를 밝혀 별도로 인용합니다.
+**1→2→3→4→5(100%)→5(95%)를 새로 실행해 총 6회 실측합니다.** 간·혈액 패널은 같은 실행기를 사용합니다. 각 실측은 새 70B 프로세스와 독립적인 결과 폴더에서 시작합니다. 주 시간 비교에는 `test_wall_s`를 사용합니다. [BioDEX 실행기](run_biodex_suite.sh) · [이전 간 패널 실측](HISTORICAL_70B_RESULTS.ko.md)
 
 서버 AI에게 맡길 때는 같은 커밋의 [실행 프롬프트](SERVER_AI_EXPERIMENT_PROMPT.ko.md)를 전달합니다.
 
@@ -12,7 +12,7 @@
 | LLM 입력 | 기존 `paper` 질문, 본문 앞 8,000자, temperature 0, 출력 최대 256토큰, 배치·조기 종료 워커 8. Full Join은 문서 10편씩 단일 shard |
 | 70B | 기존 Llama 3.1 70B Instruct Q4_K_M, llama.cpp b13004(`a105b192`), V100-SXM2 16GB 4장. GPU offload 99, 총 context 65,536, 슬롯 8개, Flash Attention, K·V 캐시 q8_0 |
 | 점수 | E5·BioLORD의 고정 가중치와 tokenizer. 초록을 공통 최대 128토큰으로 나누고, 각 라벨 점수는 조각 cosine의 최댓값으로 계산 |
-| 임계값 | Validation 양성을 모두 남기는 `conservative`를 live로 1회 측정. 양성을 최소 95% 남기는 `retain_95`는 사후 replay로 비교. Test의 실제 양성 보존율은 별도 집계 |
+| 임계값 | 첫 5번 test 전에 validation에서 양성 100%를 남기는 `conservative`와 최소 95%를 남기는 `retain_95`를 한 번에 확정. 두 정책으로 같은 test를 각각 새로 실행 |
 
 [혈액 패널과 공통인 Python·패키지 버전과 고정 캐시 준비 명령](HAEMATOLOGIC_RUNBOOK.ko.md#실행-전-확인)을 따릅니다. `prepare_pinned_cache.py --profile blood`는 두 BioDEX 패널의 공통 데이터·모델 캐시를 준비합니다. 실측 때와 같은 사용자·캐시를 사용합니다. 깨끗한 체크아웃의 커밋을 고정하고 저장소 루트에서 `python -m pip install --no-deps -e .`로 설치합니다. 런처가 import 경로, 패키지 버전, 원문·논문별 gold 지문, 고정 모델·tokenizer, 70B 가중치 SHA와 빌드 버전을 확인합니다.
 
@@ -47,13 +47,19 @@ bash benchmarks/biodex/run_biodex_suite.sh liver "$R" \
 | 2 고정 순서 + 조기 종료 | 후보를 기존 순서대로 판정하고 첫 수락에서 멈춤. 새 진행 기록과 결과 저장 | `experiment2_total_wall_s.txt` |
 | 3 E5 정렬 + 조기 종료 | 새 `test_e5.json` → 정렬·LLM 판정·저장 | `experiment3_workflow/total_wall_s.txt` |
 | 4 BioLORD 정렬 + 조기 종료 | 새 `test_biolord.json` → 정렬·LLM 판정·저장 | `experiment4_workflow/total_wall_s.txt` |
-| 5 BioLORD + pruning | 준비는 `validation_biolord.json`과 두 threshold 저장. Test는 새 `test_biolord_exp5.json` → 보수적 pruning·LLM 판정·저장 | `experiment5_conservative_workflow/preparation_wall_s.txt` · `test_wall_s.txt` |
+| 5 준비 | BioLORD validation 점수 생성·검증 → 두 임계값을 `thresholds.json`에 저장 | `experiment5_conservative_workflow/preparation_wall_s.txt` |
+| 5 BioLORD + 100% pruning | 새 `test_biolord_exp5.json` → 보수적 생략·새 LLM 판정·저장 | `experiment5_conservative_workflow/test_wall_s.txt` |
+| 5 BioLORD + 95% pruning | 새 `test_biolord_exp5_retain_95.json` → 95% 정책으로 생략·새 LLM 판정·저장 | `experiment5_retain_95_workflow/test_wall_s.txt` |
+
+5번의 100%와 95%는 **validation 정답 양성 논문을 LLM 평가 대상으로 남기는 기준**입니다. Test의 양성 보존율과 최종 recall은 실제 결과에서 각각 확인합니다. 두 임계값을 확정한 이후의 두 test 타이머에는 validation 점수 생성과 보정 시간이 들어가지 않습니다. 두 정책은 같은 `thresholds.json`과 같은 설정을 쓰고 각자 새 test 점수와 새 70B 판정을 남깁니다.
 
 새 2번은 1번의 체크포인트·판정·KV 캐시를 읽지 않습니다. 1·2번 타이머에는 기존 baseline의 CPU E5 초기화가 포함됩니다. 초기화된 E5로 점수를 계산하는 단계는 없습니다. 3~5번 타이머에는 필요한 점수 생성·입력과 장치 검증·점수 생성 직후의 70B 확인이 들어갑니다. 서버 기동·GPU 시험·사전 연결 점검·구간 경계 검사·다운로드·사후 replay와 집계는 타이머 밖입니다. 파일 캐시가 공유되므로 디스크 캐시나 온도까지 초기화하는 측정은 아닙니다.
 
 ## 품질 집계
 
-1·2번 요약은 `experiment1/llama3.1-70b/n=250/summary_full.json`과 `experiment2/llama3.1-70b/n=250/summary_early.json`입니다. 각 요약 옆의 `*_join.csv`에는 수락한 라벨, `*_semi.csv`에는 선택한 논문 ID가 있습니다. 실행기는 서버를 모두 종료한 뒤 새 4번 판정을 이용해 두 정책을 replay하고, **5 live + 2 replay**를 `comparison.json`에 집계합니다. 각 live에는 자기 원본 점수를 연결하며 두 replay는 `test_biolord.json`과 4번 판정을 사용합니다. 새 보고서는 `missing_experiments=[]`로 끝나야 합니다.
+1·2번 요약은 `experiment1/llama3.1-70b/n=250/summary_full.json`과 `experiment2/llama3.1-70b/n=250/summary_early.json`입니다. 요약 옆에 수락 라벨 `*_join.csv`와 선택 논문 ID `*_semi.csv`가 있습니다. `comparison.json`에서 **실측 6행과 replay 2행**, `missing_experiments=[]`, `missing_pruning_policies=[]`를 확인합니다. 새 5번 실측 두 행은 `threshold_source.policy`로 구분합니다.
+
+**Replay는 실측 뒤에 읽는 보조 분석입니다.** 4번의 test 점수와 저장 판정을 고정하고, 100% 또는 95% 임계값을 적용했을 때 생략 규칙만으로 선택 결과와 호출 수가 얼마나 달라지는지 계산합니다. 새 LLM 요청은 0회이고, 시간 필드는 `null`입니다. 실제 호출 수·품질·속도는 두 5번 실측 행에서 비교합니다.
 
 | 지표 | 읽을 위치·기준 |
 |---|---|
@@ -65,16 +71,16 @@ bash benchmarks/biodex/run_biodex_suite.sh liver "$R" \
 
 1번의 수락 라벨은 고정 후보 순서로 놓습니다. 2~5번은 첫 수락 라벨 하나를 사용합니다. 수락 없는 양성은 라벨 지표에서 0점입니다. 후보는 10개이므로 @10·@20의 RP와 recall은 같지만 precision과 F1은 달라질 수 있습니다. [LOTUS BioDEX 다중 라벨 실험](https://www.vldb.org/pvldb/vol18/p4171-patel.pdf#page=9)
 
-4·5번의 점수는 독립적으로 계산합니다. 집계는 `embedding_time_s`를 제외한 두 값이 동일한지 확인합니다. 다르면 원본을 보관하고 점수 차이·정렬·gate 결정을 확인합니다. 허용 오차를 임의로 추가하거나 5번 파일을 4번 파일로 바꾸지 않습니다.
+4번과 두 5번의 점수는 각각 독립적으로 계산합니다. 집계는 `embedding_time_s`를 제외한 점수 내용이 같은지 확인합니다. 다르면 원본을 보관하고 점수 차이·정렬·생략 결정을 확인합니다.
 
 과거 보관본은 요약·라벨 CSV·선택 CSV를 함께 보존합니다. 별도 품질 집계에서 기존 `report`의 `--baseline-summary`에 요약을 전달하고 `--timing-root`를 생략합니다. 새 실측과 과거의 1·2번을 한 타이밍 보고서에 넣지 않습니다. [집계 코드](semijoin_pruning.py) · [과거 실행 기록](HISTORICAL_70B_RESULTS.ko.md)
 
 ## 시간과 순위 확인
 
-- **주 시간은 `test_wall_s`**입니다. 새 1~5번의 동일 실행 묶음에서 비교합니다. 5번 `preparation_wall_s`와 test 시간의 합이 `first_use_wall_s`이며 `total_wall_s`와 같습니다. Replay 시간은 `null`입니다.
-- `completed_experiments.log`의 1→2→3→4→5와 3~5번 workflow의 `status.json`이 모두 완료인지 확인합니다. 하위 score·calibrate·run 시간과 내부 `embedding_time_s`는 세부 분석용입니다.
+- **주 시간은 `test_wall_s`**입니다. 같은 실행 묶음의 여섯 실측을 비교합니다. 5번의 `preparation_wall_s`는 두 정책이 공유한 한 번의 측정입니다. 보고서의 두 5번 행에 같은 준비 시간이 있어도 집계할 때 한 번만 셉니다. Replay 시간은 `null`입니다.
+- `completed_experiments.log`에서 1→2→3→4→5→`experiment5_retain_95` 순서를 확인합니다. 3번·4번과 두 5번 workflow의 `status.json`이 모두 완료인지 확인합니다. 하위 score·calibrate·run 시간과 내부 `embedding_time_s`는 세부 분석용입니다.
 - **첫 수락 순위**는 2번의 `early_stop_progress.jsonl`, 3~5번의 `articles.json`에서 `matched`가 있는 문서의 `lm_calls`를 사용합니다. 순서끼리 비교할 때 같은 문서 ID와 표본 수를 사용합니다. 1번의 고정 순서 첫 수락 위치는 수락 라벨 CSV에서 계산한 가상 순위입니다. `first_gold_witness_rank`는 정답 라벨의 순위입니다.
-- 70B 프로세스와 GPU 증거, 네 점수 로그의 `null_scores=`, 각 실행 로그의 `defaulting to True`·`was truncated by the max_tokens limit` 건수를 확인합니다. 읽을 수 있는 전체 로그에 해당 문구가 없으면 0건, 빠진 구간은 미확인으로 표시합니다.
+- 70B 프로세스와 GPU 증거, 다섯 점수 로그의 `null_scores=`, 각 실행 로그의 `defaulting to True`·`was truncated by the max_tokens limit` 건수를 확인합니다. 읽을 수 있는 전체 로그에 해당 문구가 없으면 0건, 빠진 구간은 미확인으로 표시합니다.
 
 ## 중단 시 재개
 
@@ -82,4 +88,4 @@ bash benchmarks/biodex/run_biodex_suite.sh liver "$R" \
 
 ## 결과 백업
 
-각 실험 완료 또는 중단 시점과 장시간 실행 중에 `R`을 지속 저장소로 동기화합니다. 전체 실행이 종료되면 아카이브와 체크섬을 만들고, 다른 호스트에서 읽을 수 있는지 확인합니다. 새 1·2번의 요약·라벨별 CSV·선택 CSV와 생성된 진행 기록, 네 점수 JSON, 3~5번 결과, 두 replay, comparison, 모든 타이머·상태·서버 로그·GPU 근거·환경 기록을 보존합니다. 인증 값과 모델 가중치 파일은 결과 묶음에서 제외합니다. [공통 압축·체크섬 명령](HAEMATOLOGIC_RUNBOOK.ko.md#결과-백업)
+각 실험 완료 또는 중단 시점과 장시간 실행 중에 `R`을 지속 저장소로 동기화합니다. 전체 실행이 종료되면 아카이브와 체크섬을 만들고, 다른 호스트에서 읽을 수 있는지 확인합니다. 새 1·2번의 요약·라벨별 CSV·선택 CSV와 생성된 진행 기록, 다섯 점수 JSON과 `thresholds.json`, 3번·4번과 두 5번 결과, 두 replay, comparison, 모든 타이머·상태·서버 로그·GPU 근거·환경 기록을 보존합니다. 인증 값과 모델 가중치 파일은 결과 묶음에서 제외합니다. [공통 압축·체크섬 명령](HAEMATOLOGIC_RUNBOOK.ko.md#결과-백업)

@@ -1,17 +1,19 @@
 #!/usr/bin/env bash
-# Time fresh test processing and, for experiment 5, threshold preparation.
+# Time fresh test processing for one policy and measure experiment 5 preparation once.
 set -euo pipefail
 unset PYTHONOPTIMIZE
 
-case "${1:-}" in
-  3|4) experiment="$1"; name="experiment$1" ;;
-  5) experiment=5; name=experiment5_conservative ;;
-  *) printf 'Usage: bash run_semijoin_experiment.sh {3|4|5} STUDY_DIR\n' >&2; exit 2 ;;
+policy="${3:-}"
+case "${1:-}:$policy" in
+  3:|4:) experiment="$1"; name="experiment$1" ;;
+  5:|5:conservative) experiment=5; policy=conservative; name=experiment5_conservative; test_scores=test_biolord_exp5 ;;
+  5:retain_95) experiment=5; name=experiment5_retain_95; test_scores=test_biolord_exp5_retain_95 ;;
+  *) printf 'Usage: bash run_semijoin_experiment.sh {3|4|5} STUDY_DIR [conservative|retain_95]\n' >&2; exit 2 ;;
 esac
-phase="${3:-}"
+phase="${4:-}"
 case "$phase" in
   ''|--timed) ;;
-  --prepare) test "$experiment" = 5 ;;
+  --prepare) test "$policy" = conservative ;;
   *) exit 2 ;;
 esac
 study_dir="$(cd "${2:?STUDY_DIR is required}" && pwd -P)"
@@ -36,8 +38,17 @@ if [ -z "$phase" ]; then
   case "$experiment" in
     3) prefixes=(test_e5_score); scores=(test_e5) ;;
     4) prefixes=(test_biolord_score); scores=(test_biolord) ;;
-    5) prefixes=(validation_biolord calibration test_biolord_exp5_score)
-       scores=(validation_biolord thresholds test_biolord_exp5) ;;
+    5)
+      prefixes=("${test_scores}_score")
+      scores=("$test_scores")
+      if [ "$policy" = conservative ]; then
+        prefixes+=(validation_biolord calibration)
+        scores+=(validation_biolord thresholds)
+      else
+        test -s "$R/thresholds.json"
+        test -s "$R/experiment5_conservative_workflow/preparation_wall_s.txt"
+      fi
+      ;;
   esac
   for prefix in "${prefixes[@]}" "$name"; do
     fresh "$R/${prefix}_wall_s.txt" "$R/${prefix}.log"
@@ -90,7 +101,7 @@ PY
     local child_phase="$1" timer="$2" log="$3"
     starting_timer=true
     setsid /usr/bin/time -f '%e' -o "$workflow/$timer" \
-      env SEMIJOIN_TIMED_CHILD="$name:$child_phase" bash "$script" "$experiment" "$study_dir" "$child_phase" \
+      env SEMIJOIN_TIMED_CHILD="$name:$child_phase" bash "$script" "$experiment" "$study_dir" "$policy" "$child_phase" \
       > "$workflow/$log" 2>&1 &
     timed_pid=$!
     starting_timer=false
@@ -100,9 +111,11 @@ PY
   }
   test_timer=total_wall_s.txt
   if [ "$experiment" = 5 ]; then
-    run_timed_phase --prepare preparation_wall_s.txt preparation.log
-    check_embedding_context
-    check_embedding_server "${name}_after_preparation"
+    if [ "$policy" = conservative ]; then
+      run_timed_phase --prepare preparation_wall_s.txt preparation.log
+      check_embedding_context
+      check_embedding_server "${name}_after_preparation"
+    fi
     test_timer=test_wall_s.txt
   fi
   printf '{"experiment":%s,"status":"running"}\n' "$experiment" > "$workflow/status.json"
@@ -151,12 +164,11 @@ case "$experiment" in
   4) score biolord test test_biolord test_biolord_score; test_scores=test_biolord ;;
   5)
     test -s "$R/thresholds.json"
-    score biolord test test_biolord_exp5 test_biolord_exp5_score
-    test_scores=test_biolord_exp5
+    score biolord test "$test_scores" "${test_scores}_score"
     ;;
 esac
 calibration=()
-if [ "$experiment" = 5 ]; then calibration=(--calibration "$R/thresholds.json" --policy conservative); fi
+if [ "$experiment" = 5 ]; then calibration=(--calibration "$R/thresholds.json" --policy "$policy"); fi
 /usr/bin/time -f '%e' -o "$R/${name}_wall_s.txt" \
   python semijoin_pruning.py run "$R/$test_scores.json" --experiment "$experiment" \
   "${calibration[@]}" --output-dir "$R/$name" > "$R/${name}.log" 2>&1

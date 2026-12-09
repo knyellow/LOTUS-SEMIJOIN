@@ -65,8 +65,9 @@ env CUDA_VISIBLE_DEVICES='' python verify_haematologic_inputs.py --panel "$REACT
 baseline_subdir=llama3.1-70b
 if [ "$REACTION_SET" != liver ]; then baseline_subdir+="/$REACTION_SET"; fi
 baseline_subdir+="/n=$N_ARTICLES"
-for experiment in 1 2 3 4 5; do
-  name="experiment$experiment"
+for run in 1 2 3 4 5 5_retain_95; do
+  experiment="${run%%_*}"
+  name="experiment$run"
   start_server "$name"
   if [ "$experiment" = 1 ]; then
     # The CUDA probe exits before the no-proxy baseline timer starts.
@@ -85,6 +86,7 @@ for experiment in 1 2 3 4 5; do
     run_log="$R/$name.log"
   else
     command=(bash run_semijoin_experiment.sh "$experiment" "$R")
+    if [ "$run" = 5_retain_95 ]; then command+=(retain_95); fi
     run_log="$R/${name}_launcher.log"
   fi
   run_job "$run_log" "${command[@]}"
@@ -106,5 +108,7 @@ python semijoin_pruning.py report --scores "$R/test_biolord.json" \
   --run "$R/test_e5.json" "$R/experiment3" \
   --run "$R/test_biolord.json" "$R/experiment4" \
   --run "$R/test_biolord_exp5.json" "$R/experiment5_conservative" \
+  --run "$R/test_biolord_exp5_retain_95.json" "$R/experiment5_retain_95" \
   --replay "$R/experiment5_conservative_replay.json" \
-  --replay "$R/experiment5_retain_95_replay.json" --timing-root "$R" --output "$R/comparison.json"
+  --replay "$R/experiment5_retain_95_replay.json" --require-both-pruning-policies \
+  --timing-root "$R" --output "$R/comparison.json"

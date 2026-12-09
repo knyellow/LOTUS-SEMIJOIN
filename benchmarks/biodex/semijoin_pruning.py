@@ -19,6 +19,7 @@ MODEL = "FremyCompany/BioLORD-2023"
 MODELS = {"e5": "intfloat/e5-base-v2", "biolord": MODEL}
 CHUNK_TOKENS = 128
 REPRESENTATION = "abstract_chunk_max"
+PRUNING_TARGETS = {"conservative": 1.0, "retain_95": 0.95}
 
 
 class Scoring(NamedTuple):
@@ -361,7 +362,7 @@ def calibrate_file(args, *, scoring=BIODEX_SCORING) -> None:
             "reactions": scores["reactions"],
             "embedding_device": scores.get("embedding_device"),
             "validation_input_sha256": scores["input_sha256"],
-            "policies": {"conservative": calibrate(scores, 1.0), "retain_95": calibrate(scores, 0.95)},
+            "policies": {policy: calibrate(scores, target) for policy, target in PRUNING_TARGETS.items()},
         },
     )
 
@@ -765,20 +766,28 @@ def add_wall_times(results: list[dict], root: Path, *, panel: str) -> None:
         preparation = test = first_use = None
         if row["mode"] == "live":
             number = row["experiment"]
-            name = "experiment5_conservative" if number == 5 and not stack_overflow else f"experiment{number}"
+            completion_name = name = f"experiment{number}"
+            if number == 5:
+                policy = (row.get("threshold_source") or {}).get("policy", "conservative")
+                if policy == "retain_95":
+                    completion_name = name = "experiment5_retain_95"
+                elif policy == "conservative" and not stack_overflow:
+                    name = "experiment5_conservative"
+                elif policy not in PRUNING_TARGETS:
+                    raise ValueError(f"Unsupported timed pruning policy: {policy}")
             source = Path(row["source"])
             expected = root / name
             matches_study = source.is_relative_to(expected) if number <= 2 else source == expected
-            if number in seen or not matches_study:
-                raise ValueError("Timing requires one live run per experiment from the same study directory.")
-            seen.add(number)
+            if name in seen or not matches_study:
+                raise ValueError("Timing requires one live run per experiment and policy from the same study directory.")
+            seen.add(name)
             workflow = root / f"{name}_workflow"
             if number == 5:
                 if stack_overflow:
                     preparation_path = root / "experiment5_preparation_wall_s.txt"
-                    test_path = root / "experiment5_test_wall_s.txt"
+                    test_path = root / f"{name}_test_wall_s.txt"
                 else:
-                    preparation_path = workflow / "preparation_wall_s.txt"
+                    preparation_path = root / "experiment5_conservative_workflow" / "preparation_wall_s.txt"
                     test_path = workflow / "test_wall_s.txt"
                 preparation, test = seconds(preparation_path), seconds(test_path)
             else:
@@ -792,8 +801,9 @@ def add_wall_times(results: list[dict], root: Path, *, panel: str) -> None:
                     status.get("experiment"), status.get("status"), status.get("exit_code")
                 ) != (number, "complete", 0):
                     raise ValueError(f"Timing requires a completed workflow: {status_path}")
-            if (managed_suite or number <= 2) and f"experiment{number} completed" not in completed:
-                raise ValueError(f"Timing requires experiment {number} completion in {completion_log}")
+            if (managed_suite or number <= 2) and f"{completion_name} completed" not in completed:
+                condition = "5 (retain_95)" if completion_name == "experiment5_retain_95" else str(number)
+                raise ValueError(f"Timing requires experiment {condition} completion in {completion_log}")
             first_use = round(preparation + test, 2)
         row.update(preparation_wall_s=preparation, test_wall_s=test,
                    first_use_wall_s=first_use, total_wall_s=first_use)
@@ -836,6 +846,15 @@ def report(args, *, benchmark=None, scoring=BIODEX_SCORING) -> None:
         threshold_from_args(SimpleNamespace(experiment=manifest["experiment"], threshold=manifest["threshold"],
                                             calibration=None), scores, scoring)
         live.append((manifest, records, summary, directory, scores))
+    pruning_sources = [manifest.get("threshold_source") or {} for manifest, *_ in live if manifest["experiment"] == 5]
+    validation_sources = [source for source in pruning_sources if source.get("kind") == "validation_calibration"]
+    missing_policies = sorted(PRUNING_TARGETS.keys() - {source.get("policy") for source in validation_sources})
+    if getattr(args, "require_both_pruning_policies", False):
+        if missing_policies or len(pruning_sources) != len(PRUNING_TARGETS):
+            raise ValueError("The suite requires one live experiment 5 result per validation policy: conservative and retain_95.")
+        calibrations = {source.get("calibration_sha256") for source in validation_sources}
+        if len(calibrations) != 1 or not all(calibrations):
+            raise ValueError("Both live experiment 5 policies must use the same validation calibration.")
     keys = ("model", "instruction", "temperature", "max_tokens", "workers", "llm_batch",
             "endpoint_sha256", "llm_server_id")
     if live and any(any(m.get(key) != live[0][0].get(key) for key in keys) for m, *_ in live):
@@ -978,12 +997,14 @@ def report(args, *, benchmark=None, scoring=BIODEX_SCORING) -> None:
         if any(summary.get("resumed") for _, _, summary, _, _ in live):
             raise ValueError("Resumed runs have no fresh wall time; omit --timing-root.")
         add_wall_times(results, timing_root, panel=panel)
-        timing_note = ("Compare fresh live test_wall_s values. For experiment 5, first_use_wall_s "
-                       "(also total_wall_s) adds the separately measured preparation and test durations.")
+        timing_note = ("Compare fresh live test_wall_s values. The experiment 5 policies share one preparation "
+                       "measurement. Each row's first_use_wall_s (also total_wall_s) adds that shared measurement "
+                       "to its own test duration. Count preparation once for the study.")
     save_json(args.output, {
         "reference_scores_sha256": digest(reference),
         "results": results,
         "missing_experiments": sorted(experiments - live_experiments),
+        "missing_pruning_policies": missing_policies,
         **({"not_applicable_experiments": sorted(set(range(1, 6)) - experiments)} if benchmark is not None else {}),
         "baseline_comparison": comparison,
         "notes": [
@@ -1025,6 +1046,8 @@ def main(*, benchmark=None, scoring=BIODEX_SCORING) -> None:
     reporting.add_argument("--run", dest="runs", type=Path, nargs=2, action="append", default=[], metavar=("SCORES", "DIR"))
     reporting.add_argument("--replay", type=Path, action="append", default=[])
     reporting.add_argument("--timing-root", type=Path, help="Study directory containing fresh live timing files.")
+    reporting.add_argument("--require-both-pruning-policies", action="store_true",
+                           help="Require separately completed live results using both validation thresholds.")
     reporting.add_argument("--output", type=Path, required=True)
     reporting.set_defaults(action=partial(report, benchmark=benchmark, scoring=scoring))
     for name, action in [("run", partial(run, benchmark=benchmark, scoring=scoring)), ("replay", partial(replay, scoring=scoring))]:
@@ -1033,7 +1056,7 @@ def main(*, benchmark=None, scoring=BIODEX_SCORING) -> None:
         thresholds = command.add_mutually_exclusive_group()
         thresholds.add_argument("--threshold", type=float)
         thresholds.add_argument("--calibration", type=Path)
-        command.add_argument("--policy", choices=["conservative", "retain_95"], default="conservative")
+        command.add_argument("--policy", choices=PRUNING_TARGETS, default="conservative")
         if name == "run":
             command.add_argument("--experiment", type=int, choices=list(scoring.experiment_models), default=5)
             command.add_argument("--baseline-summary", type=Path, action="append")

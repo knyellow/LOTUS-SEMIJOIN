@@ -7,15 +7,15 @@
 
 본 실험은 GPU 전용이야. 같은 실험 노드에서 Llama 3.1 70B를 기존 GPU 4장에 올려둔 상태로 E5·BioLORD 임베딩도 GPU에서 계산해. 별도 배정 카드가 있으면 사용할 수 있고, 4장만 있으면 그중 여유가 있는 한 장을 시험해. 임베딩을 계산하는 동안에도 70B 서버를 켜 둬. 점수 생성 프로세스가 끝난 뒤 같은 서버로 LLM 판정을 시작해.
 
-배정된 GPU 한 장의 전체 UUID를 EMBED_GPU_UUID로 지정해. 전체 작업에 5장 이상이 보이면 기존 70B에 승인된 네 장의 전체 UUID를 LLM_GPU_UUIDS에 쉼표로 연결해 지정해. 부모 CUDA_VISIBLE_DEVICES는 유지해. run_haematologic_suite.sh를 새 출력 폴더에서 1→2→3→4→5 순서로 실행해. 각 실험은 새 70B 서버와 독립 결과를 사용해. 첫 서버에서 E5·BioLORD 시험을 통과한 뒤 모든 test·validation 점수를 같은 선택 GPU에서 새로 계산해.
+배정된 GPU 한 장의 전체 UUID를 EMBED_GPU_UUID에 지정해. 전체 작업에 5장 이상이 보이면 기존 70B에 승인된 네 장의 전체 UUID를 LLM_GPU_UUIDS에 쉼표로 연결해 지정해. 부모 CUDA_VISIBLE_DEVICES는 유지해. run_haematologic_suite.sh를 새 출력 폴더에서 실행해. 순서는 1→2→3→4→5(100%)→5(95%)야. 각 실측은 새 70B 서버와 독립 결과를 사용해. 첫 서버에서 E5·BioLORD 시험을 통과한 뒤 같은 선택 GPU에서 점수를 계산해.
 
 GPU 할당 확인·시험에 실패하거나 OOM, 장치 이탈, 70B 종료가 감지되면 후속 실험을 중단해. 집계 전에 장치·메모리·오류 로그와 부분 결과를 지속 저장소에 백업해. 실패 단계와 가능한 GPU 설정을 알려주고, 배정·배치·모델 설정을 바꾸거나 재실행하기 전에 내 결정을 기다려. CPU 임베딩으로 전환하지 마.
 
-5번은 같은 BioLORD·GPU에서 validation 점수와 임계값을 먼저 준비해. 임계값을 고정한 뒤 새 test 점수 생성부터 생략·LLM 판정·저장까지 별도로 재는 경로를 써. 두 구간 동안 5번의 70B 서버는 GPU에 계속 올라 있어야 해.
+5번은 같은 BioLORD·GPU에서 혈액 validation 점수를 한 번 계산해. 정답 양성을 100% 남기는 conservative, 최소 95% 남기는 retain_95를 같은 thresholds.json에 확정해. 두 조건 모두 확정된 자기 임계값으로 새 test 점수 생성·생략·새 70B 판정·저장까지 따로 재. Validation과 임계값 보정은 두 test 타이머 밖이야.
 
-comparison.json의 live 5개·replay 2개와 완료 로그를 대조해. live별 호출 수·논문 단위 F1·test_wall_s와 5번의 양성 누락 수를 정리해. 5번은 preparation_wall_s와 first_use_wall_s도 따로 보고하고, 원본 preparation_wall_s.txt·test_wall_s.txt와 확인해. Replay 시간 필드는 null이야. 같은 파일의 panel_label_topk에서 라벨 RP·P·R·F1@5·10·20도 확인해. 모든 test·validation 점수 JSON의 embedding_device=cuda:0을 확인해. embedding-choice.json, server_cuda_visibility.txt, GPU 시험 로그와 구간별 *_llm_gpu_processes.csv를 보존해. 실행 로그의 실패·잘림·무효 점수도 확인해.
+comparison.json에서 실측 6개, 보조 replay 2개, missing_experiments=[], missing_pruning_policies=[]를 확인해. 두 5번 실측은 threshold_source.policy로 식별해. 실측별 호출 수·논문 단위 F1·test_wall_s와 두 5번의 정답 양성 생략 수를 정리해. preparation_wall_s는 두 정책이 공유한 한 번의 준비로 기록해. Replay는 4번 저장 판정에 문서 생략만 적용하므로 새 LLM 요청은 0회이며 시간은 null이야. 같은 파일의 panel_label_topk에서 라벨 RP·P·R·F1@5·10·20도 확인해. 모든 test·validation 점수 JSON의 embedding_device=cuda:0을 확인해. embedding-choice.json, server_cuda_visibility.txt, GPU 시험 로그와 구간별 *_llm_gpu_processes.csv를 보존해. 실행 로그의 실패·잘림·무효 점수도 확인해.
 
-실험이 끝나면 본 실험 결과 폴더 전체를 .tar.gz로 묶어줘. GPU 보조 측정 폴더가 따로 생겼으면 그 폴더도 통째로 묶어줘. tar -tzf로 1·2번의 라벨별 *_join.csv, 3~5번의 articles.json과 원본 test 점수 JSON, validation·threshold·replay·comparison 파일, 서버와 실험 로그·타이머가 들어갔는지 확인해줘. 각 실험의 요약과 생성된 진행 기록도 포함해줘. 나중에 이 원본으로 RP@K와 라벨 F1@K를 재계산할 수 있어야 해.
+실험이 끝나면 본 실험 결과 폴더 전체를 .tar.gz로 묶어줘. GPU 보조 측정 폴더가 따로 생겼으면 그 폴더도 통째로 묶어줘. tar -tzf로 1·2번의 라벨별 *_join.csv, 3·4번과 두 5번의 articles.json과 원본 test 점수 JSON, 공유 validation 점수와 thresholds.json, replay·comparison 파일, 서버와 실험 로그·타이머가 들어갔는지 확인해줘. 각 실험의 요약과 생성된 진행 기록도 포함해줘. 나중에 이 원본으로 RP@K와 라벨 F1@K를 재계산할 수 있어야 해.
 
 예약이 끝난 뒤에도 내가 받을 수 있는 기존 저장소에 각 .tar.gz와 .tar.gz.sha256을 같이 복사하고, 내려받을 쪽에서 접근과 체크섬을 확인해줘. 마지막 답에는 내려받을 호스트, 두 파일의 절대경로, 파일 크기·SHA-256, VS Code Remote에서 받을 경로나 로컬 scp 명령을 적어줘. 종료 뒤에 접근 가능한 경로를 확보할 수 없으면 예약이 남아 있을 때 알려줘. 중단되면 같은 방식으로 남은 전체 결과를 보존하고 빠진 파일을 적어줘.
 ```

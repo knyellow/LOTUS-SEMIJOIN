@@ -1109,7 +1109,7 @@ if sys.argv[1] == "-":
 assert sys.argv[1] == "semijoin_pruning.py"
 root = Path(os.environ["R"])
 command, *args = sys.argv[2:]
-if command == "score" and args[args.index("--output") + 1].endswith("test_biolord_exp5.json"):
+if command == "score" and Path(args[args.index("--output") + 1]).stem.startswith("test_biolord_exp5"):
     prep_timer = root / "experiment5_conservative_workflow" / "preparation_wall_s.txt"
     assert float(prep_timer.read_text()) >= 0
     assert (root / "thresholds.json").is_file()
@@ -1190,6 +1190,36 @@ else:
             self.assertEqual(call[call.index("--device") + 1], "cuda:0")
         visibility = [json.loads(line) for line in (self.root / "visibility.jsonl").read_text().splitlines()]
         self.assertEqual(visibility, [gpu, visible, gpu, visible])
+
+    def test_retain_95_has_its_own_timed_test_after_shared_preparation(self):
+        self.assertNotEqual(self.launch(5, "retain_95").returncode, 0)
+        self.assertFalse((self.root / "calls.jsonl").exists())
+        result = self.launch(5)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        calibration = (self.root / "thresholds.json").read_bytes()
+
+        result = self.launch(5, "retain_95")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((self.root / "thresholds.json").read_bytes(), calibration)
+        calls = self.calls()
+        self.assertEqual([call[0] for call in calls], ["score", "calibrate", "score", "run", "score", "run"])
+        self.assertEqual(calls[-2][-1], "test_biolord_exp5_retain_95.json")
+        self.assertEqual(calls[-1], [
+            "run", "test_biolord_exp5_retain_95.json", "--experiment", "5", "--calibration", "thresholds.json",
+            "--policy", "retain_95", "--output-dir", "experiment5_retain_95",
+        ])
+        self.assertFalse((self.root / "experiment5_retain_95_workflow" / "preparation_wall_s.txt").exists())
+        rows = [
+            {"experiment": 5, "mode": "live", "threshold_source": {"policy": policy},
+             "source": str(self.root / f"experiment5_{policy}")}
+            for policy in ("conservative", "retain_95")
+        ]
+        timestamps = {"conservative": 42.0, "retain_95": 36.0}
+        for policy, seconds in timestamps.items():
+            (self.root / f"experiment5_{policy}_workflow" / "test_wall_s.txt").write_text(str(seconds), encoding="utf-8")
+        pruning.add_wall_times(rows, self.root, panel="liver")
+        self.assertEqual([row["test_wall_s"] for row in rows], [42.0, 36.0])
+        self.assertEqual(rows[0]["preparation_wall_s"], rows[1]["preparation_wall_s"])
 
     def test_live_workflow_rejects_cpu_and_missing_uuid(self):
         for settings in ({"EMBED_DEVICE": "cpu"}, {"EMBED_GPU_UUID": ""}):
