@@ -367,7 +367,9 @@ def calibrate_file(args, *, scoring=BIODEX_SCORING) -> None:
     )
 
 
-def threshold_from_args(args, scores: dict, scoring=BIODEX_SCORING) -> tuple[float | None, dict]:
+def threshold_from_args(
+    args, scores: dict, scoring=BIODEX_SCORING, *, live: bool = False
+) -> tuple[float | None, dict]:
     experiment = getattr(args, "experiment", 5)
     if experiment not in scoring.experiment_models:
         raise ValueError(f"Experiment {experiment} is unavailable for this benchmark.")
@@ -386,7 +388,10 @@ def threshold_from_args(args, scores: dict, scoring=BIODEX_SCORING) -> tuple[flo
         if calibration["scorer"] != scores["scorer"] or calibration["reactions"] != scores["reactions"]:
             raise ValueError("Calibration must use the same model, representation, and reaction panel.")
         calibration_device = calibration.get("embedding_device")
-        if calibration_device is not None and calibration_device != scores.get("embedding_device"):
+        score_device = scores.get("embedding_device")
+        if live and calibration_device is None and str(score_device).startswith("cuda"):
+            raise ValueError("GPU live runs require calibration with a recorded embedding device.")
+        if calibration_device is not None and calibration_device != score_device:
             raise ValueError("Calibration and test scores must use the same embedding device.")
         threshold = calibration["policies"][args.policy]["threshold"]
         source = {
@@ -538,7 +543,7 @@ def run_locked(args, *, benchmark=None, scoring=BIODEX_SCORING) -> None:
 
     started = time.perf_counter()
     scores = load_scores(args.scores, scoring)
-    threshold, threshold_source = threshold_from_args(args, scores, scoring)
+    threshold, threshold_source = threshold_from_args(args, scores, scoring, live=True)
     if scores["split"] != "test":
         raise ValueError("Run the LLM evaluation on test scores.")
     articles = baseline.load_articles(len(scores["articles"]), split=scores["split"], include_abstract=True)
@@ -745,7 +750,9 @@ def panel_topk_metrics(
     return topk
 
 
-def add_wall_times(results: list[dict], root: Path, *, panel: str) -> None:
+def add_wall_times(
+    results: list[dict], root: Path, *, panel: str, model: str | None = None, prompt: str | None = None
+) -> None:
     """Read fresh live phase measurements; replay has no measured execution time."""
     def seconds(path: Path) -> float:
         try:
@@ -760,7 +767,9 @@ def add_wall_times(results: list[dict], root: Path, *, panel: str) -> None:
     completion_log = root / "completed_experiments.log"
     completed = set(completion_log.read_text(encoding="utf-8").splitlines()) if completion_log.is_file() else set()
     stack_overflow = panel == "stackoverflow"
-    managed_suite = panel != "liver" or (root / "server_command.txt").is_file()
+    calibration_path = root / "thresholds.json"
+    calibration = None
+    calibration_sha = None
     seen = set()
     for row in results:
         preparation = test = first_use = None
@@ -768,17 +777,32 @@ def add_wall_times(results: list[dict], root: Path, *, panel: str) -> None:
             number = row["experiment"]
             completion_name = name = f"experiment{number}"
             if number == 5:
-                policy = (row.get("threshold_source") or {}).get("policy", "conservative")
+                origin = row.get("threshold_source") or {}
+                policy = origin.get("policy")
+                if calibration is None and calibration_path.is_file():
+                    calibration = read_json(calibration_path)
+                    calibration_sha = digest(calibration)
+                if (origin.get("kind") != "validation_calibration" or policy not in PRUNING_TARGETS
+                        or calibration is None or origin.get("calibration_sha256") != calibration_sha
+                        or row["threshold"] != calibration["policies"][policy]["threshold"]):
+                    raise ValueError(f"Timed pruning requires its recorded validation calibration: {calibration_path}")
                 if policy == "retain_95":
                     completion_name = name = "experiment5_retain_95"
-                elif policy == "conservative" and not stack_overflow:
+                elif not stack_overflow:
                     name = "experiment5_conservative"
-                elif policy not in PRUNING_TARGETS:
-                    raise ValueError(f"Unsupported timed pruning policy: {policy}")
             source = Path(row["source"])
             expected = root / name
-            matches_study = source.is_relative_to(expected) if number <= 2 else source == expected
-            if name in seen or not matches_study:
+            if number <= 2:
+                if model is None or prompt is None:
+                    raise ValueError("Baseline timing requires a recorded model and prompt.")
+                expected /= model.rsplit("/", 1)[-1]
+                if panel != "liver":
+                    expected /= panel
+                if prompt != "paper":
+                    expected /= prompt
+                mode = "full" if number == 1 else "early"
+                expected = expected / f"n={row['n_articles']}" / f"summary_{mode}.json"
+            if name in seen or source != expected:
                 raise ValueError("Timing requires one live run per experiment and policy from the same study directory.")
             seen.add(name)
             workflow = root / f"{name}_workflow"
@@ -801,7 +825,7 @@ def add_wall_times(results: list[dict], root: Path, *, panel: str) -> None:
                     status.get("experiment"), status.get("status"), status.get("exit_code")
                 ) != (number, "complete", 0):
                     raise ValueError(f"Timing requires a completed workflow: {status_path}")
-            if (managed_suite or number <= 2) and f"{completion_name} completed" not in completed:
+            if f"{completion_name} completed" not in completed:
                 condition = "5 (retain_95)" if completion_name == "experiment5_retain_95" else str(number)
                 raise ValueError(f"Timing requires experiment {condition} completion in {completion_log}")
             first_use = round(preparation + test, 2)
@@ -996,7 +1020,7 @@ def report(args, *, benchmark=None, scoring=BIODEX_SCORING) -> None:
     if timing_root is not None:
         if any(summary.get("resumed") for _, _, summary, _, _ in live):
             raise ValueError("Resumed runs have no fresh wall time; omit --timing-root.")
-        add_wall_times(results, timing_root, panel=panel)
+        add_wall_times(results, timing_root, panel=panel, model=model, prompt=prompt)
         timing_note = ("Compare fresh live test_wall_s values. The experiment 5 policies share one preparation "
                        "measurement. Each row's first_use_wall_s (also total_wall_s) adds that shared measurement "
                        "to its own test duration. Count preparation once for the study.")

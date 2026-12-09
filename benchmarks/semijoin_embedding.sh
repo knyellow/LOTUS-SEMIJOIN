@@ -139,6 +139,11 @@ PY
   fi
 }
 
+run_embedding_probe() {
+  run_job "$R/embedding_probe_gpu_${1}_launcher.log" \
+    bash -euo pipefail -c 'source "$1"; shift; probe_embedding_gpu "$@"' -- "${BASH_SOURCE[0]}" "$@"
+}
+
 embedding_server_gpus() {
   local stage="$1" log="$R/${1}_llm_gpu_processes.csv" started listeners
   if ! started="$(ps -p "$EMBED_LLM_PID" -o lstart=)" ||
@@ -157,7 +162,7 @@ embedding_server_gpus() {
 }
 
 bind_embedding_server() {
-  local pid="$1"
+  local pid="$1" devices
   if [[ ! "$pid" =~ ^[1-9][0-9]*$ ||
         ! "$LLM_API_BASE" =~ ^https?://127\.0\.0\.1:([0-9]+)/v1/?$ ]]; then
     echo 'Identify the local 70B server PID and loopback API endpoint before scoring.' >&2
@@ -165,9 +170,10 @@ bind_embedding_server() {
   fi
   export EMBED_LLM_PID="$pid" EMBED_LLM_PORT="${BASH_REMATCH[1]}" EMBED_LLM_STARTED EMBED_LLM_GPUS
   EMBED_LLM_STARTED="$(ps -p "$pid" -o lstart=)" || return 1
-  EMBED_LLM_GPUS="$(embedding_server_gpus "$2")" || return 1
-  if [ -z "$EMBED_LLM_GPUS" ]; then
-    printf 'The bound 70B server has no GPU allocation (PID %s).\n' "$pid" >&2
+  devices="$(embedding_server_gpus "$2")" || return 1
+  EMBED_LLM_GPUS="$(paste -sd, -- "$3")" || return 1
+  if [ -z "$devices" ] || [ "$devices" != "$EMBED_LLM_GPUS" ]; then
+    printf 'The bound 70B server GPU allocation differs from the verified GPU list (PID %s).\n' "$pid" >&2
     return 1
   fi
 }

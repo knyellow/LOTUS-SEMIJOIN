@@ -3,6 +3,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -17,7 +18,21 @@ def gpu_shell(tmp_path):
     (tmp_path / "python").symlink_to(sys.executable)
     (tmp_path / "torch.py").write_text(
         """import os
+import signal
+import time
+from pathlib import Path
 from types import SimpleNamespace
+
+if os.environ.get("FIXTURE_BLOCK_PROBE") and os.environ["CUDA_VISIBLE_DEVICES"].startswith("GPU-"):
+    root = Path(os.environ["R"])
+
+    def stop(*args):
+        (root / "probe-stopped").touch()
+        raise SystemExit(143)
+
+    signal.signal(signal.SIGTERM, stop)
+    (root / "probe-started").touch()
+    time.sleep(60)
 
 def visible():
     mask = os.environ["CUDA_VISIBLE_DEVICES"]
@@ -33,6 +48,7 @@ cuda = SimpleNamespace(is_available=lambda: True, device_count=lambda: len(visib
     (tmp_path / "biodex").mkdir()
     helper = tmp_path / HELPER.name
     shutil.copyfile(HELPER, helper)
+    shutil.copyfile(HELPER.with_name("semijoin_server.sh"), tmp_path / "semijoin_server.sh")
     for name, stub in {
         "ss": """#!/usr/bin/env bash
 set -eu
@@ -53,7 +69,7 @@ printf '%s, %s, 4096\n' "$FIXTURE_GPU_PID" "$FIXTURE_SERVER_GPU"
         command.write_text(stub, encoding="utf-8")
         command.chmod(0o755)
 
-    def run(study, commands, **overrides):
+    def run(study, commands, *, background=False, **overrides):
         study.mkdir(exist_ok=True)
         env = dict(
             os.environ, R=str(study), EMBED_GPU_UUID=UUIDS[4], LLM_GPU_UUIDS="", CUDA_VISIBLE_DEVICES="0,1,2,3,4",
@@ -61,10 +77,11 @@ printf '%s, %s, 4096\n' "$FIXTURE_GPU_PID" "$FIXTURE_SERVER_GPU"
             PYTHONPATH=os.pathsep.join(filter(None, (str(tmp_path), os.environ.get("PYTHONPATH")))),
             PATH=str(tmp_path) + os.pathsep + os.environ["PATH"],
         )
-        return subprocess.run(
-            ["bash", "-euc", 'source "$1"; ' + commands, "--", helper], env=env | overrides,
-            capture_output=True, text=True, timeout=20,
-        )
+        command = ["bash", "-euc", 'source "$1"; ' + commands, "--", helper]
+        if background:
+            return subprocess.Popen(command, env=env | overrides, stdout=subprocess.PIPE,
+                                    stderr=subprocess.PIPE, text=True)
+        return subprocess.run(command, env=env | overrides, capture_output=True, text=True, timeout=20)
 
     return run
 
@@ -133,7 +150,8 @@ sleep 30 &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || :; wait "$pid" 2>/dev/null || :' EXIT
 export FIXTURE_LISTENER_PID="$pid" FIXTURE_GPU_PID="$pid"
-bind_embedding_server "$pid" before
+printf '%s\n' "$FIXTURE_SERVER_GPU" > "$R/verified.txt"
+bind_embedding_server "$pid" before "$R/verified.txt"
 """ + mutation + " check_embedding_server after",
     )
     if reason is None:
@@ -147,14 +165,84 @@ bind_embedding_server "$pid" before
 
 
 @pytest.mark.parametrize(("commands", "endpoint", "reason"), [
-    ("bind_embedding_server \"$$\" remote", "http://10.0.0.1:8080/v1", "loopback API endpoint"),
-    ('export FIXTURE_LISTENER_PID="$$" FIXTURE_GPU_PID=1; bind_embedding_server "$$" cpu',
-     "http://127.0.0.1:8080/v1", "server has no GPU allocation"),
+    ('bind_embedding_server "$$" remote "$R/verified.txt"', "http://10.0.0.1:8080/v1", "loopback API endpoint"),
+    ('export FIXTURE_LISTENER_PID="$$" FIXTURE_GPU_PID=1; '
+     'printf "%s\n" "$FIXTURE_SERVER_GPU" > "$R/verified.txt"; bind_embedding_server "$$" cpu "$R/verified.txt"',
+     "http://127.0.0.1:8080/v1", "differs from the verified GPU list"),
 ])
 def test_binding_rejects_remote_endpoint_or_unrelated_gpu_pid(gpu_shell, tmp_path, commands, endpoint, reason):
     result = gpu_shell(tmp_path / "unbound", commands, LLM_API_BASE=endpoint)
     assert result.returncode != 0
     assert reason in result.stderr
+
+
+def test_binding_checks_the_approved_server_gpu_list(gpu_shell, tmp_path):
+    result = gpu_shell(tmp_path / "lost-gpu", """
+export FIXTURE_LISTENER_PID="$$" FIXTURE_GPU_PID="$$"
+printf '%s\n' ${LLM_GPU_UUIDS//,/ } > "$R/verified.txt"
+bind_embedding_server "$$" before "$R/verified.txt"
+""", LLM_GPU_UUIDS=",".join(UUIDS[:4]))
+    assert result.returncode != 0
+    assert "differs from the verified GPU list" in result.stderr
+
+
+@pytest.mark.skipif(not shutil.which("setsid"), reason="Requires setsid.")
+def test_cancelling_probe_terminates_the_probe_and_server(gpu_shell, tmp_path):
+    study = tmp_path / "cancelled"
+    command = """
+source "$(dirname "$1")/semijoin_server.sh"
+sleep 60 > "$R/server.log" 2>&1 &
+server_pid=$!
+printf '%s\n' "$server_pid" > "$R/server.pid"
+prepare_embedding_gpu
+run_embedding_probe e5
+"""
+    with gpu_shell(study, command, background=True, FIXTURE_BLOCK_PROBE="1") as launcher:
+        try:
+            deadline = time.monotonic() + 10
+            while not (study / "probe-started").is_file() and launcher.poll() is None and time.monotonic() < deadline:
+                time.sleep(0.05)
+            assert (study / "probe-started").is_file()
+            launcher.terminate()
+            _, stderr = launcher.communicate(timeout=35)
+            assert launcher.returncode == 143, stderr
+            assert (study / "probe-stopped").is_file()
+            with pytest.raises(ProcessLookupError):
+                os.kill(int((study / "server.pid").read_text(encoding="utf-8")), 0)
+        finally:
+            if launcher.poll() is None:
+                launcher.kill()
+
+
+@pytest.mark.skipif(not shutil.which("setsid"), reason="Requires setsid.")
+def test_failed_job_leader_does_not_leave_the_worker_running(gpu_shell, tmp_path):
+    study = tmp_path / "failed-job"
+    worker = """
+import os
+import signal
+import time
+from pathlib import Path
+
+root = Path(os.environ["R"])
+
+def stop(*args):
+    (root / "worker-stopped").touch()
+    raise SystemExit(143)
+
+signal.signal(signal.SIGTERM, stop)
+(root / "worker-ready").touch()
+time.sleep(5)
+"""
+    result = gpu_shell(study, """
+source "$(dirname "$1")/semijoin_server.sh"
+run_job "$R/job.log" bash -c '
+  python -c "$WORKER" &
+  while [ ! -f "$R/worker-ready" ]; do sleep .01; done
+  exit 42
+'
+""", WORKER=worker)
+    assert result.returncode == 42, result.stderr
+    assert (study / "worker-stopped").is_file()
 
 
 def test_probe_rejects_nonfinite_panel_label_vectors(gpu_shell, tmp_path):

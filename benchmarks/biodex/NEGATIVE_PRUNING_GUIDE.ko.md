@@ -181,7 +181,9 @@ threshold = finite_positive_scores[
 
 `report`는 선택 논문 ID를 같은 gold ID와 비교해 P/R/F1을 다시 계산합니다. 기존 `baseline.prf()`를 재사용해 반올림을 통일하고 정수 TP·FP·FN을 붙입니다. 저장된 실행 설정을 비교하므로 집계 컴퓨터의 모델 기본값으로 과거 설정을 덮어 해석하지 않습니다.
 
-전체 suite의 보고서는 새 baseline 두 개와 proxy 실측 네 개, 보조 replay 두 개를 포함합니다. `--require-both-pruning-policies`는 두 5번 실측이 하나의 calibration을 썼는지 검증합니다. 성공한 실행은 `missing_experiments=[]`와 `missing_pruning_policies=[]`를 출력합니다. 두 실측은 `threshold_source.policy`로 구분합니다. `vs_join_full`은 새 1번 선택 집합을 기준으로 계산합니다. `--timing-root`는 같은 실행 묶음의 외부 시간 파일을 연결합니다.
+전체 suite의 보고서는 새 baseline 두 개와 proxy 실측 네 개, 보조 replay 두 개를 포함합니다. `--require-both-pruning-policies`는 두 5번 실측이 하나의 보정 파일을 썼는지 검증합니다. 성공한 실행은 `missing_experiments=[]`와 `missing_pruning_policies=[]`를 출력합니다. 두 실측은 `threshold_source.policy`로 구분합니다. `vs_join_full`은 새 1번 선택 집합을 기준으로 계산합니다.
+
+`--timing-root`는 같은 실행 묶음의 외부 타이머를 연결합니다. 각 실측의 완료 기록과 정해진 결과 경로를 확인합니다. 5번은 실행에 사용한 `thresholds.json`으로 확인한 뒤 준비 시간을 연결합니다. 과거 결과나 수동 임계값 결과를 집계할 때는 `--timing-root`를 생략합니다.
 
 ## 5. 저장·재개·검증이 필요한 이유
 

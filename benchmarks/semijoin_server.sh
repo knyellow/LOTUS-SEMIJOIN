@@ -120,7 +120,7 @@ start_server() {
     if [[ "$listeners" == *"pid=$server_pid,"* ]] && curl -fsS --max-time 5 \
       http://127.0.0.1:8080/health > "$R/${name}_health.json" 2>/dev/null; then
       verify_server_gpus "$name" || return 1
-      bind_embedding_server "$server_pid" "${name}_server_bound"
+      bind_embedding_server "$server_pid" "${name}_server_bound" "$R/${name}_gpu_uuids.txt"
       return $?
     fi
     sleep 2
@@ -137,6 +137,7 @@ run_job() {
   job_pid=$!
   launching=false
   if [ -n "$pending_exit" ]; then cancel "$pending_exit"; fi
-  wait "$job_pid"
+  # Leave the group tracked on failure so the launcher's EXIT trap can stop its children.
+  wait "$job_pid" || return "$?"
   job_pid=''
 }

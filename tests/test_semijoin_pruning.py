@@ -117,8 +117,16 @@ class TestSemijoinPruning(unittest.TestCase):
                 pruning.save_json(score_path, scores)
                 name = "experiment5_conservative" if experiment == 5 else f"experiment{experiment}"
                 directory = root / (name if timed else f"run{experiment}")
+                calibration = root / "thresholds.json" if timed and experiment == 5 else None
+                if calibration is not None:
+                    validation_path = root / "validation.json"
+                    first, second, third = scores["articles"]
+                    pruning.save_json(validation_path, {**scores, "split": "validation", "input_sha256": "validation",
+                                                       "articles": [first, {**second, "scores": [0.1, 0.7]}, third]})
+                    pruning.calibrate_file(SimpleNamespace(scores=validation_path, output=calibration))
                 pruning.run(SimpleNamespace(scores=score_path, output_dir=directory, experiment=experiment,
-                                            threshold=0.7 if experiment == 5 else None, calibration=None))
+                                            threshold=0.7 if experiment == 5 and calibration is None else None,
+                                            calibration=calibration, policy="conservative"))
                 if timed:
                     pruning.save_json(root / f"{name}_workflow" / "status.json",
                                       {"experiment": experiment, "status": "complete", "exit_code": 0})
@@ -145,7 +153,9 @@ class TestSemijoinPruning(unittest.TestCase):
             source = args.baseline_summary.pop()
             combined = pruning.read_json(source)
             for experiment, method in enumerate(("join_full", "early_stop"), 1):
-                path = root / f"experiment{experiment}" / "summary.json"
+                alias = combined["runs"][method]["model"].rsplit("/", 1)[-1]
+                mode = "full" if experiment == 1 else "early"
+                path = root / f"experiment{experiment}" / alias / "n=3" / f"summary_{mode}.json"
                 pruning.save_json(path, {**combined, "runs": {method: combined["runs"][method]}})
                 shutil.copy(source.parent / f"{method}_semi.csv", path.parent)
                 args.baseline_summary.append(path)
@@ -174,12 +184,26 @@ class TestSemijoinPruning(unittest.TestCase):
                     path.parent.mkdir(parents=True, exist_ok=True)
                     path.write_text(seconds + "\n", encoding="utf-8")
                 args.timing_root = root
-                (root / "server_command.txt").touch()
                 completion = root / "completed_experiments.log"
                 completion.write_text("experiment1 completed\nexperiment2 completed\n", encoding="utf-8")
                 with self.assertRaisesRegex(ValueError, "experiment 3 completion"):
                     pruning.report(args)
                 completion.write_text("".join(f"experiment{i} completed\n" for i in range(1, 6)), encoding="utf-8")
+                original = args.baseline_summary[0]
+                copied = original.parent.parent / "historical_copy"
+                shutil.copytree(original.parent, copied)
+                args.baseline_summary[0] = copied / original.name
+                with self.assertRaisesRegex(ValueError, "same study directory"):
+                    pruning.report(args)
+                args.baseline_summary[0] = original
+                calibration = root / "thresholds.json"
+                original_calibration = calibration.read_bytes()
+                saved = pruning.read_json(calibration)
+                saved["policies"]["conservative"]["threshold"] = 0.1
+                pruning.save_json(calibration, saved)
+                with self.assertRaisesRegex(ValueError, "recorded validation calibration"):
+                    pruning.report(args)
+                calibration.write_bytes(original_calibration)
                 before = {path: path.read_bytes() for path in root.rglob("*") if path.is_file()}
                 # Workstation environment defaults must not replace stored experiment conditions.
                 baseline.LLM_MODEL, baseline.PROMPT = "other-current-model", "other-current-prompt"
@@ -256,8 +280,14 @@ class TestSemijoinPruning(unittest.TestCase):
                     pruning.report(args)
             self.assertFalse(args.output.exists())
             pruning.save_json(workflow / "status.json", {"experiment": 5, "status": "complete", "exit_code": 0})
-            row = {"experiment": 5, "mode": "live", "source": str(root / "experiment5_conservative")}
+            manifest = pruning.read_json(root / "experiment5_conservative" / "manifest.json")
+            row = {"experiment": 5, "mode": "live", "source": str(root / "experiment5_conservative"),
+                   "threshold": manifest["threshold"], "threshold_source": manifest["threshold_source"]}
             with self.assertRaisesRegex(ValueError, "requires experiment 5 completion"):
+                pruning.add_wall_times([row], root, panel="haematologic")
+            (root / "completed_experiments.log").write_text("experiment5 completed\n", encoding="utf-8")
+            row["threshold_source"] = {"kind": "manual"}
+            with self.assertRaisesRegex(ValueError, "recorded validation calibration"):
                 pruning.add_wall_times([row], root, panel="haematologic")
 
     def test_panel_topk_averages_per_document_scores_and_uses_fixed_precision_denominator(self):
@@ -591,6 +621,10 @@ class TestSemijoinPruning(unittest.TestCase):
             args.calibration = root / "legacy-calibration.json"
             pruning.save_json(args.calibration, legacy)
             self.assertEqual(pruning.threshold_from_args(args, test_scores)[0], threshold)
+            with patch.object(pruning, "load_scores", return_value=test_scores):
+                with self.assertRaisesRegex(ValueError, "recorded embedding device"):
+                    pruning.run_locked(SimpleNamespace(**vars(args), scores=root / "gpu-test.json"),
+                                       benchmark=SimpleNamespace())
             with self.assertRaisesRegex(ValueError, "Output must differ"):
                 pruning.calibrate_file(SimpleNamespace(scores=root / "scores.json", output=root / "scores.json"))
 
@@ -1209,14 +1243,21 @@ else:
             "--policy", "retain_95", "--output-dir", "experiment5_retain_95",
         ])
         self.assertFalse((self.root / "experiment5_retain_95_workflow" / "preparation_wall_s.txt").exists())
+        calibration = {"policies": {policy: {"threshold": 0.5} for policy in ("conservative", "retain_95")}}
+        pruning.save_json(self.root / "thresholds.json", calibration)
         rows = [
-            {"experiment": 5, "mode": "live", "threshold_source": {"policy": policy},
+            {"experiment": 5, "mode": "live", "threshold": 0.5,
+             "threshold_source": {"kind": "validation_calibration", "policy": policy,
+                                  "calibration_sha256": pruning.digest(calibration)},
              "source": str(self.root / f"experiment5_{policy}")}
             for policy in ("conservative", "retain_95")
         ]
         timestamps = {"conservative": 42.0, "retain_95": 36.0}
         for policy, seconds in timestamps.items():
             (self.root / f"experiment5_{policy}_workflow" / "test_wall_s.txt").write_text(str(seconds), encoding="utf-8")
+        (self.root / "completed_experiments.log").write_text(
+            "experiment5 completed\nexperiment5_retain_95 completed\n", encoding="utf-8"
+        )
         pruning.add_wall_times(rows, self.root, panel="liver")
         self.assertEqual([row["test_wall_s"] for row in rows], [42.0, 36.0])
         self.assertEqual(rows[0]["preparation_wall_s"], rows[1]["preparation_wall_s"])

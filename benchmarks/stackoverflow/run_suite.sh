@@ -83,7 +83,7 @@ for run in 1 2 3 5 5_retain_95; do
   name="experiment$run"
   start_server "$name"
   preflight "$name"
-  if [ "$experiment" = 1 ]; then probe_embedding_gpu e5 stackoverflow; fi
+  if [ "$experiment" = 1 ]; then run_embedding_probe e5 stackoverflow; fi
   check_embedding_context
   check_embedding_server "${name}_before_start"
   timer="$R/${name}_total_wall_s.txt"

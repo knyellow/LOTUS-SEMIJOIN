@@ -71,9 +71,9 @@ for run in 1 2 3 4 5 5_retain_95; do
   start_server "$name"
   if [ "$experiment" = 1 ]; then
     # The CUDA probe exits before the no-proxy baseline timer starts.
-    probe_embedding_gpu e5
+    run_embedding_probe e5
     check_embedding_server embedding_probe_gpu_e5_end
-    probe_embedding_gpu biolord
+    run_embedding_probe biolord
     check_embedding_server embedding_probe_gpu_biolord_end
   fi
   if [ "$experiment" -le 2 ]; then
