@@ -1,0 +1,89 @@
+{
+  "server_command": "<server-path> -m <server-path> --alias llama3.1-70b --host 127.0.0.1 --port 8080 -ngl 99 -c 65536 --parallel 8 -fa on -ctk q8_0 -ctv q8_0 --no-jinja --chat-template llama3 --log-timestamps --log-prefix",
+  "backend_version": "version: 1.1.1-dev (build 13004, commit a105b1924)\nbuilt with GNU 11.4.0 for Linux x86_64",
+  "cpu": "Architecture:                            x86_64\nCPU op-mode(s):                          32-bit, 64-bit\nAddress sizes:                           46 bits physical, 48 bits virtual\nByte Order:                              Little Endian\nCPU(s):                                  32\nOn-line CPU(s) list:                     0-31\nVendor ID:                               GenuineIntel\nModel name:                              Intel(R) Xeon(R) CPU E5-2667 v4 @ 3.20GHz\nCPU family:                              6\nModel:                                   79\nThread(s) per core:                      2\nCore(s) per socket:                      8\nSocket(s):                               2\nStepping:                                1\nCPU max MHz:                             3600.0000\nCPU min MHz:                             1200.0000\nBogoMIPS:                                6400.34\nFlags:                                   fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush dts acpi mmx fxsr sse sse2 ss ht tm pbe syscall nx pdpe1gb rdtscp lm constant_tsc arch_perfmon pebs bts rep_good nopl xtopology nonstop_tsc cpuid aperfmperf pni pclmulqdq dtes64 monitor ds_cpl vmx smx est tm2 ssse3 sdbg fma cx16 xtpr pdcm pcid dca sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand lahf_lm abm 3dnowprefetch cpuid_fault epb cat_l3 cdp_l3 invpcid_single pti ssbd ibrs ibpb stibp tpr_shadow vnmi flexpriority ept vpid ept_ad fsgsbase tsc_adjust bmi1 hle avx2 smep bmi2 erms invpcid rtm cqm rdt_a rdseed adx smap intel_pt xsaveopt cqm_llc cqm_occup_llc cqm_mbm_total cqm_mbm_local dtherm ida arat pln pts md_clear flush_l1d ibpb_exit_to_user\nVirtualization:                          VT-x\nL1d cache:                               512 KiB (16 instances)\nL1i cache:                               512 KiB (16 instances)\nL2 cache:                                4 MiB (16 instances)\nL3 cache:                                50 MiB (2 instances)\nNUMA node(s):                            2\nNUMA node0 CPU(s):                       0,2,4,6,8,10,12,14,16,18,20,22,24,26,28,30\nNUMA node1 CPU(s):                       1,3,5,7,9,11,13,15,17,19,21,23,25,27,29,31\nVulnerability Gather data sampling:      Not affected\nVulnerability Indirect target selection: Not affected\nVulnerability Itlb multihit:             KVM: Mitigation: VMX disabled\nVulnerability L1tf:                      Mitigation; PTE Inversion; VMX conditional cache flushes, SMT vulnerable\nVulnerability Mds:                       Mitigation; Clear CPU buffers; SMT vulnerable\nVulnerability Meltdown:                  Mitigation; PTI\nVulnerability Mmio stale data:           Mitigation; Clear CPU buffers; SMT vulnerable\nVulnerability Reg file data sampling:    Not affected\nVulnerability Retbleed:                  Not affected\nVulnerability Spec rstack overflow:      Not affected\nVulnerability Spec store bypass:         Mitigation; Speculative Store Bypass disabled via prctl and seccomp\nVulnerability Spectre v1:                Mitigation; usercopy/swapgs barriers and __user pointer sanitization\nVulnerability Spectre v2:                Mitigation; Retpolines; IBPB conditional; IBRS_FW; STIBP conditional; RSB filling; PBRSB-eIBRS Not affected; BHI Not affected\nVulnerability Srbds:                     Not affected\nVulnerability Tsa:                       Not affected\nVulnerability Tsx async abort:           Mitigation; Clear CPU buffers; SMT vulnerable\nVulnerability Vmscape:                   Mitigation; IBPB before exit to userspace\n",
+  "memory": "               total        used        free      shared  buff/cache   available\nMem:           125Gi       1.0Gi       122Gi       5.0Mi       2.3Gi       123Gi\nSwap:          8.0Gi          0B       8.0Gi\n",
+  "file_hashes": [
+    "f775c87029be95fb41df9e2882e6e938b73121c30ffc235ac6b6b880add49aa5  Meta-Llama-3.1-70B-Instruct-Q4_K_M.gguf",
+    "f9684545d21ac70a461ff03613e96cc6c87f3e1fa2ff1fe6a016e264a1510e80  llama-server"
+  ],
+  "python_packages": [
+    "datasets==5.0.1",
+    "huggingface-hub==0.36.0",
+    "litellm==1.80.0",
+    "numpy==1.26.4",
+    "pandas==2.3.3",
+    "sentence-transformers==3.4.1",
+    "torch==2.9.1",
+    "transformers==4.57.1"
+  ],
+  "nvidia_driver": "580.196.07",
+  "python_version": "Python 3.11.18",
+  "source_signatures": {
+    "server_command.txt": {
+      "archive": "05_haematologic.tar.gz",
+      "source_member": "05_haematologic/haematologic_run_01/server_command.txt",
+      "sha256": "e51f60fc6e377ec1e301555d24871fc97782afa12fa5f1d057f523c2f713261f",
+      "bytes": 275
+    },
+    "llama_version.txt": {
+      "archive": "05_haematologic.tar.gz",
+      "source_member": "05_haematologic/haematologic_run_01/llama_version.txt",
+      "sha256": "c5f2daaba420fdfaba3e767c0e36ac3a6000103647032eefc43e5b2d453ab009",
+      "bytes": 90
+    },
+    "cpu.txt": {
+      "archive": "05_haematologic.tar.gz",
+      "source_member": "05_haematologic/haematologic_run_01/cpu.txt",
+      "sha256": "ecc993a0f4871f5876146a25443150c75cfcdbfd33faa13e7ea7e672240fe569",
+      "bytes": 3535
+    },
+    "memory.txt": {
+      "archive": "05_haematologic.tar.gz",
+      "source_member": "05_haematologic/haematologic_run_01/memory.txt",
+      "sha256": "67b760117464a1654c90a2743beb05b6080c18b650c667cd57a4f61777d163da",
+      "bytes": 207
+    },
+    "python_packages.txt": {
+      "archive": "05_haematologic.tar.gz",
+      "source_member": "05_haematologic/haematologic_run_01/python_packages.txt",
+      "sha256": "df40d02f5765478242f251841c0c9c1f9dee645750429f14481e74ff32c69083",
+      "bytes": 1833
+    },
+    "server-files.sha256": {
+      "archive": "05_haematologic.tar.gz",
+      "source_member": "05_haematologic/haematologic_run_01/server-files.sha256",
+      "sha256": "f0241954eb90c9e07e92a5414f1105989e0de1bba325e3c1da7ca52c19de7043",
+      "bytes": 232
+    },
+    "python_version.txt": {
+      "archive": "05_haematologic.tar.gz",
+      "source_member": "05_haematologic/haematologic_run_01/python_version.txt",
+      "sha256": "8dab88328537f15c219ff04f4c55b0150f9867347067f4b5868ed8b0769249af",
+      "bytes": 15
+    },
+    "settings.sh": {
+      "archive": "05_haematologic.tar.gz",
+      "source_member": "05_haematologic/haematologic_run_01/settings.sh",
+      "sha256": "05b36b3fb6afca31a96397164e4cc3fa51c6f498976127d17f8ca5bbd62d7feb",
+      "bytes": 1480
+    },
+    "code_commit.txt": {
+      "archive": "05_haematologic.tar.gz",
+      "source_member": "05_haematologic/haematologic_run_01/code_commit.txt",
+      "sha256": "1cb36974c8ff79ca06fbbf6a7e2d65854d5165466939aad748de58845466a778",
+      "bytes": 41
+    },
+    "nvidia-smi.txt": {
+      "archive": "05_haematologic.tar.gz",
+      "source_member": "05_haematologic/haematologic_run_01/nvidia-smi.txt",
+      "sha256": "d5c80555adb9941b9b9e5c4a20f9b11ce57976786e4318a997b45ab7f6757a28",
+      "bytes": 55914
+    }
+  },
+  "source_archive": {
+    "file": "05_haematologic.tar.gz",
+    "sha256": "e2a631bf7bf474a7fd5d20b81834d5b0d346a56ee010bbf7bac28d803f4b1427"
+  },
+  "scope": "Selected configuration fields; paths and GPU identifiers are redacted. Original file SHA-256 is provided for source comparison."
+}
