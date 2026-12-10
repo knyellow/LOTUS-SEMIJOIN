@@ -10,6 +10,9 @@ from collections import defaultdict
 from pathlib import Path
 from zipfile import ZipFile
 
+from verify_diagnostics import verify_diagnostics
+from verify_metrics import report as render_metrics
+
 ROOT = Path(__file__).resolve().parent
 
 
@@ -166,4 +169,7 @@ if __name__ == "__main__":
     with ZipFile(directory / "evidence.zip") as archive:
         check_files(directory, archive, sources)
         check_panel(panel, archive, rows)
+        detailed = render_metrics(panel, directory, archive)
+        check((directory / "details" / "metrics.ko.md").read_text(encoding="utf8"), detailed, "detailed metrics")
+    check(verify_diagnostics(directory), panel, "diagnostic traces")
     print(f"{panel}: verified {len(rows)} result rows and {len(sources)} source hashes")

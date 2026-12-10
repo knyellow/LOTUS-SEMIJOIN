@@ -1,0 +1,466 @@
+{
+  "schema_version": 1,
+  "panel": "stackoverflow",
+  "execution_commit": "c8c811aa1ccdd12bc9aee9864680ebc186d1d841",
+  "comparison_snapshot": "LOTUS-SEMIJOIN_실험결과/2026-12-08/metrics.json",
+  "method": {
+    "client_warning_scan": "Decode source bytes as UTF-8 with optional BOM. Apply Python str.splitlines(), then count each exact case-sensitive literal per line. Ranges cover every source line including unmatched lines.",
+    "client_marker_literals": [
+      "defaulting to True",
+      "was truncated by the max_tokens limit"
+    ],
+    "client_progress": "One log record per completed 10-document chunk (experiment 1) or evaluated document (experiments 2–5). Sum the logged logical-pair counts. Pruned documents generate no such progress line.",
+    "client_excerpt": "A TSV pairs 1-based source line numbers with the exact decoded content of selected lines. Selection keeps complete chunk/document progress records, including public labels, and numeric/Boolean aggregate lines for lm_calls, n_articles, n_positive, n_pruned, n_selected and resumed. Newlines are normalized to LF. Other lines are omitted. The warning-scan ranges still cover every line.",
+    "server_release": "Count lines with release:, stop processing: n_tokens = <integer>, truncated = <integer>. Independently confirm that every truncated = <integer> occurrence is represented. Count flags other than zero. This is a server slot indicator. The client max_tokens warning has its own counter.",
+    "score_check": "Compare CPU and auxiliary score JSON fields in file order. Count JSON null cells and documents with any null. Compare both counts to the score command log. External seconds come from the wall timer, internal seconds from embedding_time_s.",
+    "scope": "The CSVs reproduce arithmetic from the published projections. Original bytes are needed to independently verify line classification, extraction completeness, original source hashes and runtime identity beyond the captured snapshots."
+  },
+  "live_runs": {
+    "1": {
+      "source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/experiment1.log",
+      "lines": 197,
+      "defaulting_to_true": 0,
+      "output_token_limit": 0,
+      "progress_records": 25,
+      "logical_pair_evaluations": 2500,
+      "trace_prefix": "client/1",
+      "verbatim_excerpt": "client/1_log_excerpt.tsv",
+      "verbatim_source_lines": 27,
+      "resume": {
+        "direct_boolean_in_baseline_summary": null,
+        "evidence": "Progress CSV covers all 250 documents in this run."
+      },
+      "server_gpu_snapshot": {
+        "process_snapshot": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/experiment1_gpu_processes.csv",
+        "pid_source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/experiment1_server.pid",
+        "distinct_gpus_for_server_pid": 4
+      }
+    },
+    "2": {
+      "source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/experiment2.log",
+      "lines": 2806,
+      "defaulting_to_true": 0,
+      "output_token_limit": 0,
+      "progress_records": 250,
+      "logical_pair_evaluations": 1729,
+      "trace_prefix": "client/2",
+      "verbatim_excerpt": "client/2_log_excerpt.tsv",
+      "verbatim_source_lines": 252,
+      "resume": {
+        "direct_boolean_in_baseline_summary": null,
+        "evidence": "Progress CSV covers all 250 documents in this run."
+      },
+      "server_gpu_snapshot": {
+        "process_snapshot": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/experiment2_gpu_processes.csv",
+        "pid_source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/experiment2_server.pid",
+        "distinct_gpus_for_server_pid": 4
+      }
+    },
+    "3": {
+      "source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/experiment3_llm.log",
+      "lines": 2046,
+      "defaulting_to_true": 0,
+      "output_token_limit": 0,
+      "progress_records": 250,
+      "logical_pair_evaluations": 1225,
+      "trace_prefix": "client/3",
+      "verbatim_excerpt": "client/3_log_excerpt.tsv",
+      "verbatim_source_lines": 256,
+      "resume": {
+        "summary": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/experiment3/summary.json",
+        "resumed": false
+      },
+      "server_gpu_snapshot": {
+        "process_snapshot": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/experiment3_gpu_processes.csv",
+        "pid_source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/experiment3_server.pid",
+        "distinct_gpus_for_server_pid": 4
+      }
+    },
+    "5": {
+      "source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/experiment5_llm.log",
+      "lines": 1860,
+      "defaulting_to_true": 0,
+      "output_token_limit": 0,
+      "progress_records": 236,
+      "logical_pair_evaluations": 1135,
+      "trace_prefix": "client/5",
+      "verbatim_excerpt": "client/5_log_excerpt.tsv",
+      "verbatim_source_lines": 242,
+      "resume": {
+        "summary": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/experiment5/summary.json",
+        "resumed": false
+      },
+      "server_gpu_snapshot": {
+        "process_snapshot": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/experiment5_gpu_processes.csv",
+        "pid_source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/experiment5_server.pid",
+        "distinct_gpus_for_server_pid": 4
+      }
+    }
+  },
+  "server_logs": {
+    "1": {
+      "source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/experiment1_server.log",
+      "lines": 22004,
+      "release_events": 2500,
+      "truncated_nonzero": 0,
+      "trace": "server/1_releases.csv"
+    },
+    "2": {
+      "source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/experiment2_server.log",
+      "lines": 14864,
+      "release_events": 1729,
+      "truncated_nonzero": 0,
+      "trace": "server/2_releases.csv"
+    },
+    "3": {
+      "source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/experiment3_server.log",
+      "lines": 10589,
+      "release_events": 1225,
+      "truncated_nonzero": 0,
+      "trace": "server/3_releases.csv"
+    },
+    "5": {
+      "source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/experiment5_server.log",
+      "lines": 9748,
+      "release_events": 1135,
+      "truncated_nonzero": 0,
+      "trace": "server/5_releases.csv"
+    }
+  },
+  "score_checks": [
+    {
+      "stage": "test_3_v100",
+      "cpu_scores": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/test_e5.json",
+      "aux_scores": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow_gpu_aux.tar.gz!06_stackoverflow_gpu_aux/gpu_score_run_01/test_e5.json",
+      "cpu_device": "cpu",
+      "aux_device": "cuda:0",
+      "input_sha256": "0f4934f25e95aeb166f821ce5399ee46ca79086589b0a89394e382e11c7735ee",
+      "chunks_sha256": "bc5dc422240c1f631451d3aca0f0a4d927567b459705afd72bf065ac26bd13e4",
+      "matched_scorer_split_labels_qid_gold_and_chunk_counts": true,
+      "documents": 250,
+      "cpu_score_log": {
+        "source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/test_e5.log",
+        "values": 2500,
+        "null_scores": 0,
+        "affected_articles": 0
+      },
+      "aux_score_log": {
+        "source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow_gpu_aux.tar.gz!06_stackoverflow_gpu_aux/gpu_score_run_01/test_e5.log",
+        "values": 2500,
+        "null_scores": 0,
+        "affected_articles": 0
+      },
+      "cpu_external_timer": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/test_e5_wall_s.txt",
+      "cpu_external_s": 27.27,
+      "aux_external_timer": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow_gpu_aux.tar.gz!06_stackoverflow_gpu_aux/gpu_score_run_01/test_e5_wall_s.txt",
+      "aux_external_s": 17.2,
+      "cpu_internal_s": 20.102167962002568,
+      "aux_internal_s": 8.801944793001894
+    },
+    {
+      "stage": "validation_v100",
+      "cpu_scores": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/validation_e5.json",
+      "aux_scores": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow_gpu_aux.tar.gz!06_stackoverflow_gpu_aux/gpu_score_run_01/validation_e5.json",
+      "cpu_device": "cpu",
+      "aux_device": "cuda:0",
+      "input_sha256": "88a9ae80a88bde36bce9d33d6a277f9603d7b9c92fc08f654a227ae85a913f14",
+      "chunks_sha256": "17cc3bf47391d501f91c5318a0419d8e89233fd0c961817703919dc28a74e534",
+      "matched_scorer_split_labels_qid_gold_and_chunk_counts": true,
+      "documents": 500,
+      "cpu_score_log": {
+        "source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/validation_e5.log",
+        "values": 5000,
+        "null_scores": 0,
+        "affected_articles": 0
+      },
+      "aux_score_log": {
+        "source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow_gpu_aux.tar.gz!06_stackoverflow_gpu_aux/gpu_score_run_01/validation_e5.log",
+        "values": 5000,
+        "null_scores": 0,
+        "affected_articles": 0
+      },
+      "cpu_external_timer": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/validation_e5_wall_s.txt",
+      "cpu_external_s": 51.63,
+      "aux_external_timer": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow_gpu_aux.tar.gz!06_stackoverflow_gpu_aux/gpu_score_run_01/validation_e5_wall_s.txt",
+      "aux_external_s": 21.98,
+      "cpu_internal_s": 44.4001653660016,
+      "aux_internal_s": 13.585601094000594
+    },
+    {
+      "stage": "test_5_v100",
+      "cpu_scores": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/test_e5_exp5.json",
+      "aux_scores": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow_gpu_aux.tar.gz!06_stackoverflow_gpu_aux/gpu_score_run_01/test_e5_exp5.json",
+      "cpu_device": "cpu",
+      "aux_device": "cuda:0",
+      "input_sha256": "0f4934f25e95aeb166f821ce5399ee46ca79086589b0a89394e382e11c7735ee",
+      "chunks_sha256": "bc5dc422240c1f631451d3aca0f0a4d927567b459705afd72bf065ac26bd13e4",
+      "matched_scorer_split_labels_qid_gold_and_chunk_counts": true,
+      "documents": 250,
+      "cpu_score_log": {
+        "source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/test_e5_exp5.log",
+        "values": 2500,
+        "null_scores": 0,
+        "affected_articles": 0
+      },
+      "aux_score_log": {
+        "source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow_gpu_aux.tar.gz!06_stackoverflow_gpu_aux/gpu_score_run_01/test_e5_exp5.log",
+        "values": 2500,
+        "null_scores": 0,
+        "affected_articles": 0
+      },
+      "cpu_external_timer": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/test_e5_exp5_wall_s.txt",
+      "cpu_external_s": 26.79,
+      "aux_external_timer": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow_gpu_aux.tar.gz!06_stackoverflow_gpu_aux/gpu_score_run_01/test_e5_exp5_wall_s.txt",
+      "aux_external_s": 17.23,
+      "cpu_internal_s": 19.558055014000274,
+      "aux_internal_s": 8.78647312999965
+    }
+  ],
+  "device": {
+    "main": {
+      "inventory": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/gpu_inventory.csv",
+      "decision_source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/00_setup_and_07_device_decision.tar.gz!07_embedding_device_check/decision.md",
+      "setup_commit_source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/00_setup_and_07_device_decision.tar.gz!07_embedding_device_check/execution_commit.txt",
+      "inventory_v100_count": 4,
+      "model": "Tesla V100-SXM2-16GB",
+      "embedding_device": "cpu"
+    },
+    "v100_aux": {
+      "before_snapshot": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow_gpu_aux.tar.gz!06_stackoverflow_gpu_aux/nvidia-smi_before.txt",
+      "reported_no_running_gpu_processes_before_scoring": true,
+      "inventory": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow_gpu_aux.tar.gz!06_stackoverflow_gpu_aux/gpu_score_run_01/gpu.csv",
+      "model": "Tesla V100-SXM2-16GB",
+      "scope": "score only"
+    }
+  },
+  "completion": {
+    "source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/completed_experiments.log",
+    "order": [
+      1,
+      2,
+      3,
+      5
+    ],
+    "chain_source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/00_setup_and_07_device_decision.tar.gz!00_setup/chain.log",
+    "chain_events": [
+      {
+        "utc": "2026-12-08T12:02:26Z",
+        "phase": "suite",
+        "exit_code": 0
+      },
+      {
+        "utc": "2026-12-08T12:03:45Z",
+        "phase": "gpu_aux",
+        "exit_code": 0
+      }
+    ]
+  },
+  "suite_preparation_inputs": {
+    "source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/inputs.jsonl",
+    "splits": [
+      {
+        "split": "test",
+        "n_questions": 250,
+        "input_sha256": "0f4934f25e95aeb166f821ce5399ee46ca79086589b0a89394e382e11c7735ee"
+      },
+      {
+        "split": "validation",
+        "n_questions": 500,
+        "input_sha256": "88a9ae80a88bde36bce9d33d6a277f9603d7b9c92fc08f654a227ae85a913f14"
+      }
+    ]
+  },
+  "baseline_input_limit": "Suite preparation hashes are available for both splits. Baseline summary files contain no per-experiment input hash.",
+  "sources": {
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/metrics.json": {
+      "bytes": 64815,
+      "sha256": "0ae3fc7ee7a0be7bb61252d93fd5f14197d754c5aeee8be715f0490607452157"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/code_commit.txt": {
+      "bytes": 41,
+      "sha256": "1cb36974c8ff79ca06fbbf6a7e2d65854d5165466939aad748de58845466a778"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/inputs.jsonl": {
+      "bytes": 427,
+      "sha256": "ddd5c2144611c0062f69f28dc505671796ca01a6376eba97fa8f4ad712f7c124"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/completed_experiments.log": {
+      "bytes": 88,
+      "sha256": "9bab83f31973acfe942efe66ea6626d772065cf5b7f0f79ead683b3d514f47a8"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/00_setup_and_07_device_decision.tar.gz!00_setup/chain.log": {
+      "bytes": 992,
+      "sha256": "cbccb6a6b8a13990b2986b18d1398b063c483b705858af89bea718754c8ba9e6"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/experiment1.log": {
+      "bytes": 13127,
+      "sha256": "3b6d3099e8a997f08e7d000cba52e54ba9395a0ecac5a49aaa8e8fcd294571e7"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/experiment1_server.log": {
+      "bytes": 2604447,
+      "sha256": "cca5dc32fbe7759bb97bd45552a41eb7221af235ec5ad4e4f69b3f6f57a66906"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/experiment1_gpu_processes.csv": {
+      "bytes": 220,
+      "sha256": "17b09ca6b8a049fbd11e969e85006cace25d80ce502ddb19560cb73c19be323d"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/experiment1_server.pid": {
+      "bytes": 6,
+      "sha256": "fb445f37000b73a4de93735daa543f4212421d8b10b7091a021ed8290c83deea"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/experiment2.log": {
+      "bytes": 271398,
+      "sha256": "2ba4ef14e7fcf4bf81377213062d88c22dfada961554a710cafa1454f8df0817"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/experiment2_server.log": {
+      "bytes": 1753348,
+      "sha256": "3e00b26ab6c86b6b8ede29274f4e0a23b8a8a680effba29bb4aa6f4a3155533f"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/experiment2_gpu_processes.csv": {
+      "bytes": 220,
+      "sha256": "b158b166dc9c70728d1d6096cd3df6869ef6ce58f779628aea43ace405cd04ce"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/experiment2_server.pid": {
+      "bytes": 6,
+      "sha256": "98c26a3db399374338d6968a60e808ad3d39c9169b611249c858dcdcf8a9c3cf"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/experiment3_llm.log": {
+      "bytes": 193741,
+      "sha256": "8e99a337bba0220c9e36cc6982b59638a5a48aa4f5f872cb3aaa60610c8e8855"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/experiment3/summary.json": {
+      "bytes": 679,
+      "sha256": "cb3fa73b55c0b21fcee82077f253571222ea55041c4fee12b59a291cb47cf3c8"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/experiment3_server.log": {
+      "bytes": 1244536,
+      "sha256": "0306a0c6e91b3f6620f18d8386fcfc3d1b0fa87e34d6684687a0c137145301e5"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/experiment3_gpu_processes.csv": {
+      "bytes": 220,
+      "sha256": "881164a4b707e3a3c54722fe247b2f9c00112664668c2fe68476fd712d7ca912"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/experiment3_server.pid": {
+      "bytes": 6,
+      "sha256": "489c94096654b259c1fd5b83e806541c0d96c9abc68843425f2bda9691f9d148"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/experiment5_llm.log": {
+      "bytes": 175528,
+      "sha256": "72cb5ebcc3910f63000b8723461e7077f5701eb6d4af6e1f7f603f96ec6f320e"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/experiment5/summary.json": {
+      "bytes": 696,
+      "sha256": "2539d03f7f309341e2250976047c2227af36542270f7ca5dd902fd226cbddc1f"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/experiment5_server.log": {
+      "bytes": 1146812,
+      "sha256": "cddcfad0043ce4341d3f0b7e052e27711d580a46259738d13e0eeffa48b4e7a1"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/experiment5_gpu_processes.csv": {
+      "bytes": 220,
+      "sha256": "59cf09a360147a66bdc1fdc0c6c1ae249a3f14a707051ad2f1ccb23ea5cca138"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/experiment5_server.pid": {
+      "bytes": 6,
+      "sha256": "cbd779270499671748c4f946577acf6b0234d9fc1cfbd3ae4960a9876ff94c79"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/gpu_inventory.csv": {
+      "bytes": 252,
+      "sha256": "cfce3da52cd33157a9c8bfd8f073e75292585e4f49314edebf7e4c47a8b5c1ce"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/00_setup_and_07_device_decision.tar.gz!07_embedding_device_check/decision.md": {
+      "bytes": 1180,
+      "sha256": "451d9df14510d9c2c52f64d1568f6e97a5a30b246b39d844b9cc1650fe8b4817"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/00_setup_and_07_device_decision.tar.gz!07_embedding_device_check/execution_commit.txt": {
+      "bytes": 88,
+      "sha256": "31e572a070c1b4626c1bd2893a91f9891028f65e0bd1e0423f140a866aa9bf2f"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow_gpu_aux.tar.gz!06_stackoverflow_gpu_aux/nvidia-smi_before.txt": {
+      "bytes": 2793,
+      "sha256": "f9a3970f67ce22cd7cf18a37d56a08e7f0b6d53cbe09ba14141f18bd06e1fc57"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow_gpu_aux.tar.gz!06_stackoverflow_gpu_aux/gpu_score_run_01/gpu.csv": {
+      "bytes": 163,
+      "sha256": "0104d3c6a6fb50794059980924d2135db1b7aa701422b5b103c372a9089ed49c"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow_gpu_aux.tar.gz!06_stackoverflow_gpu_aux/gpu_score_run_01/test_e5.json": {
+      "bytes": 98190,
+      "sha256": "abed8caf0a150168c7d24e0da86303c7b69600cd1eeea358f14abacca0ebbfe7"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow_gpu_aux.tar.gz!06_stackoverflow_gpu_aux/gpu_score_run_01/test_e5.log": {
+      "bytes": 1052,
+      "sha256": "5527dc0595c8940c9f90e636ad82038c56826908d8cae5a0eb4884dde30cd58d"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow_gpu_aux.tar.gz!06_stackoverflow_gpu_aux/gpu_score_run_01/test_e5_wall_s.txt": {
+      "bytes": 6,
+      "sha256": "f5017b478c87ca53798e680a1c6807eb28067138ecca9c57d9b0b6b54ad4a3bd"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/test_e5.json": {
+      "bytes": 98207,
+      "sha256": "1844a4fd78f756d70846bfd332fb49b8d93f20407998f1b281389f66bb9bb356"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/test_e5_wall_s.txt": {
+      "bytes": 6,
+      "sha256": "7dbdf54e576b3c743a565ec07b35a509b0c3ff76319134a8e271f982b66e7d67"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/test_e5.log": {
+      "bytes": 986,
+      "sha256": "42c18747dca5be89320efd17f529f3a5c6f29d0e51441315ebe9987d81a5c408"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow_gpu_aux.tar.gz!06_stackoverflow_gpu_aux/gpu_score_run_01/validation_e5.json": {
+      "bytes": 195147,
+      "sha256": "4cd24f6d711d4846d4285c4c2891d886111ce27024ce89a199a74d768edaef90"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow_gpu_aux.tar.gz!06_stackoverflow_gpu_aux/gpu_score_run_01/validation_e5.log": {
+      "bytes": 1874,
+      "sha256": "24cb0ff75fcd9355863061c2303fbe0f6f84f2baf069751ec778955fec716ebe"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow_gpu_aux.tar.gz!06_stackoverflow_gpu_aux/gpu_score_run_01/validation_e5_wall_s.txt": {
+      "bytes": 6,
+      "sha256": "15f9f2996a35f481694952ee77029209f797fab28741dc725412262a8818a5ac"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/validation_e5.json": {
+      "bytes": 195109,
+      "sha256": "ef8653a31e59035c2d6e5cebd5467fa1463a4cee470893e82bdf61e78ce3ce10"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/validation_e5_wall_s.txt": {
+      "bytes": 6,
+      "sha256": "3608e1c77ba38c2d47540929b1a9c08e8c7835a71d35a18b882060b688e83fe8"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/validation_e5.log": {
+      "bytes": 1876,
+      "sha256": "40def1465ea14bef185b653e4d937ca037ece43674cffcb49aef3dac84cbc284"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow_gpu_aux.tar.gz!06_stackoverflow_gpu_aux/gpu_score_run_01/test_e5_exp5.json": {
+      "bytes": 98189,
+      "sha256": "120e7fc7435d032cb98fb315e8006edf4e75077c01ec40deb52c8bb4ce2c76c1"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow_gpu_aux.tar.gz!06_stackoverflow_gpu_aux/gpu_score_run_01/test_e5_exp5.log": {
+      "bytes": 1052,
+      "sha256": "e5a950c7c4e05f8bb870231bf1e1bc59ba645d5cbf74d49db4289eb237f7dae9"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow_gpu_aux.tar.gz!06_stackoverflow_gpu_aux/gpu_score_run_01/test_e5_exp5_wall_s.txt": {
+      "bytes": 6,
+      "sha256": "d841eb1cc53606baf7ff60cffd028aea7f044f60921913613da44d75e74cc5af"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/test_e5_exp5.json": {
+      "bytes": 98207,
+      "sha256": "4f74eea072bd99cff5b90f36c3a4e4b91c99ca71a1b43bfc50b6bb020289c5fc"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/test_e5_exp5_wall_s.txt": {
+      "bytes": 6,
+      "sha256": "0d7818385ef389a0b6d6c9364cd2058a6df08775bd03a53a977c657b0a8bd265"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz!06_stackoverflow/stack_run_01/test_e5_exp5.log": {
+      "bytes": 986,
+      "sha256": "04da53b800aee22e8a2edb4db4aaa33a304a7e26ac35e632c5dc97a8406e9bc0"
+    }
+  },
+  "source_archives_sha256": {
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow.tar.gz": "3bba46ec1cfbd8810106021d6ce9ab5939639192908bc56f6d1157ee7087d803",
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/00_setup_and_07_device_decision.tar.gz": "df8e7a88beb01ff247cdfd4edb63abcd90bfa453768b16353dfdee00977a102f",
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/06_stackoverflow_gpu_aux.tar.gz": "c642467b8e16306c19733bff747e34fd2cb59ed2c4dadee3350562d75ed3d91d"
+  },
+  "diagnostic_traces_zip_sha256": "28d6f75dead2f54e14a7c12c2a26c6c78a5edc41fd284471cf3c0f15c9432059"
+}
