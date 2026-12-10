@@ -1,0 +1,4 @@
+# Preserve original byte hashes on every platform.
+*.json -text
+liver/rtx4060_timings.json whitespace=trailing-space,space-before-tab,cr-at-eol
+*.zip binary

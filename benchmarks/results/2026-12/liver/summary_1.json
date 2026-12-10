@@ -1,0 +1,34 @@
+{
+  "reaction_set": "liver",
+  "prompt": "paper",
+  "reactions": [
+    "Drug-induced liver injury",
+    "Hepatic function abnormal",
+    "Hepatotoxicity",
+    "Liver injury",
+    "Hepatic failure",
+    "Hepatic enzyme increased",
+    "Acute hepatic failure",
+    "Hepatitis",
+    "Immune-mediated hepatitis",
+    "Hepatic necrosis"
+  ],
+  "runs": {
+    "join_full": {
+      "method": "join_full",
+      "model": "hosted_vllm/llama3.1-70b",
+      "n_articles": 250,
+      "n_reactions": 10,
+      "n_gold": 10,
+      "vs_labels": {
+        "precision": 0.0964,
+        "recall": 0.8,
+        "f1": 0.172,
+        "n_pred": 83
+      },
+      "lm_calls": 2500,
+      "time_s": 7261.8,
+      "join_rows": 321
+    }
+  }
+}

@@ -1,0 +1,29 @@
+[
+  {
+    "case": "e5_test",
+    "device": "cuda",
+    "wall_s": 14.598,
+    "embedding_time_s": 4.711,
+    "model_revision": "f52bf8ec8c7124536f0efb74aca902b2995e5bcd",
+    "input_sha256": "99d513bb00a15beae699300cd3b010c10de521f6339a9ed7f4af22f19ce8ce47",
+    "chunks_sha256": "90aa22708f9a3ac0ec5c620265c3ef38df187cca22eaa161da1684eb04df3d87"
+  },
+  {
+    "case": "biolord_test",
+    "device": "cuda",
+    "wall_s": 10.43,
+    "embedding_time_s": 4.727,
+    "model_revision": "167aab527b238a50ca65224e6319215d2ff4fc9f",
+    "input_sha256": "99d513bb00a15beae699300cd3b010c10de521f6339a9ed7f4af22f19ce8ce47",
+    "chunks_sha256": "90aa22708f9a3ac0ec5c620265c3ef38df187cca22eaa161da1684eb04df3d87"
+  },
+  {
+    "case": "biolord_validation",
+    "device": "cuda",
+    "wall_s": 54.274,
+    "embedding_time_s": 48.604,
+    "model_revision": "167aab527b238a50ca65224e6319215d2ff4fc9f",
+    "input_sha256": "18055c2fb311a5a5fd06343dfc4a3865cfea245862448bc3470e964406d3be95",
+    "chunks_sha256": "044a4605a6e7f18611fa47b2805488ae22bce7743175924c663cc2ba7b33eeea"
+  }
+]

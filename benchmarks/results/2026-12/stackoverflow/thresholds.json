@@ -1,0 +1,53 @@
+{
+  "scorer": {
+    "model": "intfloat/e5-base-v2",
+    "revision": "f52bf8ec8c7124536f0efb74aca902b2995e5bcd",
+    "max_seq_length": 512,
+    "normalize_embeddings": true,
+    "representation": "question_chunk_max",
+    "chunking": {
+      "version": 1,
+      "token_budget": 128,
+      "overlap": 0,
+      "tokenizers": {
+        "e5": {
+          "model": "intfloat/e5-base-v2",
+          "sha256": "bf2934a945959f568c972034f8b148a77f5b2e471a4596dea0a7dc503ee09436"
+        }
+      }
+    },
+    "document_prefix": "passage: ",
+    "label_prefix": "query: "
+  },
+  "reactions": [
+    "python",
+    "database",
+    ".net",
+    "linux",
+    "multithreading",
+    "c++",
+    "sql-server",
+    "c#",
+    "java",
+    "html"
+  ],
+  "validation_input_sha256": "88a9ae80a88bde36bce9d33d6a277f9603d7b9c92fc08f654a227ae85a913f14",
+  "policies": {
+    "conservative": {
+      "threshold": 0.7448456883430481,
+      "target_retention": 1.0,
+      "n_positive": 159,
+      "n_pruned": 26,
+      "n_positive_pruned": 0,
+      "observed_positive_retention": 1.0
+    },
+    "retain_95": {
+      "threshold": 0.7557644844055176,
+      "target_retention": 0.95,
+      "n_positive": 159,
+      "n_pruned": 69,
+      "n_positive_pruned": 7,
+      "observed_positive_retention": 0.9559748427672956
+    }
+  }
+}

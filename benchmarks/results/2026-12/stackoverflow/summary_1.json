@@ -1,0 +1,34 @@
+{
+  "reaction_set": "stackoverflow",
+  "prompt": "tag",
+  "reactions": [
+    "python",
+    "database",
+    ".net",
+    "linux",
+    "multithreading",
+    "c++",
+    "sql-server",
+    "c#",
+    "java",
+    "html"
+  ],
+  "runs": {
+    "join_full": {
+      "method": "join_full",
+      "model": "hosted_vllm/llama3.1-70b",
+      "n_articles": 250,
+      "n_reactions": 10,
+      "n_gold": 91,
+      "vs_labels": {
+        "precision": 0.5253,
+        "recall": 0.9121,
+        "f1": 0.6667,
+        "n_pred": 158
+      },
+      "lm_calls": 2500,
+      "time_s": 1611.1,
+      "join_rows": 229
+    }
+  }
+}
