@@ -1,0 +1,979 @@
+{
+  "panel": "haematologic",
+  "source_documents": {
+    "전체 결과": {
+      "file": "00_LOTUS_실험결과_전체_정리_노션.html",
+      "sha256": "ee336e4e42350cdd3d6e4b630ce5247ffb49d0f996c159088a566a954a81c7fd",
+      "matching_tables": 14
+    },
+    "12월 8일 결과": {
+      "file": "01_2026-12-08_실험_정리_노션.html",
+      "sha256": "03893589527ab50562e04c30467880d4074ae4af4111432a352b7ff98fd5750c",
+      "matching_tables": 13
+    },
+    "최종발표 스토리라인": {
+      "file": "최종발표와_Final_Report_스토리라인_노션.html",
+      "sha256": "117fd478751058fe6b156e619e0c770a2441aa9bf2071057acf00243318d7cd3",
+      "matching_tables": 7
+    }
+  },
+  "runs": [
+    {
+      "report_date": "2026-12-08",
+      "original_file": "2026-12-08/metrics.json",
+      "original_sha256": "0ae3fc7ee7a0be7bb61252d93fd5f14197d754c5aeee8be715f0490607452157",
+      "original_index": 1,
+      "run": {
+        "kind": "live_suite",
+        "panel": "haematologic",
+        "code_sha": "c8c811aa1ccdd12bc9aee9864680ebc186d1d841",
+        "embedding_device": "cpu",
+        "test_n": 250,
+        "test_gold_n": 32,
+        "validation_n": 2886,
+        "labels": [
+          "Neutropenia",
+          "Febrile neutropenia",
+          "Anaemia",
+          "Pancytopenia",
+          "Leukopenia",
+          "Thrombocytopenia",
+          "Haemolytic anaemia",
+          "Heparin-induced thrombocytopenia",
+          "Aplastic anaemia",
+          "Normocytic anaemia"
+        ],
+        "input_sha256": "99d513bb00a15beae699300cd3b010c10de521f6339a9ed7f4af22f19ce8ce47",
+        "validation_input_sha256": "18055c2fb311a5a5fd06343dfc4a3865cfea245862448bc3470e964406d3be95",
+        "results": [
+          {
+            "experiment": 1,
+            "mode": "live",
+            "n_articles": 250,
+            "n_positive": 32,
+            "n_selected": 131,
+            "lm_calls": 2500,
+            "vs_labels": {
+              "precision": 0.2443,
+              "recall": 1.0,
+              "f1": 0.3926,
+              "n_pred": 131,
+              "tp": 32,
+              "fp": 99,
+              "fn": 0
+            },
+            "vs_join_full": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "n_pred": 131,
+              "tp": 131,
+              "fp": 0,
+              "fn": 0
+            },
+            "panel_label_topk": {
+              "5": {
+                "rank_precision": 0.849,
+                "precision": 0.225,
+                "recall": 0.849,
+                "f1": 0.3438
+              },
+              "10": {
+                "rank_precision": 0.8958,
+                "precision": 0.1187,
+                "recall": 0.8958,
+                "f1": 0.2051
+              },
+              "20": {
+                "rank_precision": 0.8958,
+                "precision": 0.0594,
+                "recall": 0.8958,
+                "f1": 0.1099
+              }
+            },
+            "policy": null,
+            "threshold": null,
+            "timing": {
+              "whole_s": 7218.26,
+              "test_only_direct_s": 7218.26,
+              "scope": "test run and result writing"
+            },
+            "source_files": [
+              "experiment1/llama3.1-70b/haematologic/n=250/summary_full.json",
+              "experiment1/llama3.1-70b/haematologic/n=250/join_full_join.csv",
+              "experiment1/llama3.1-70b/haematologic/n=250/join_full_semi.csv",
+              "experiment1_total_wall_s.txt"
+            ],
+            "diagnostics": {
+              "defaulting_to_true": 0,
+              "output_token_limit": 0,
+              "server_completed_requests": 2500,
+              "server_truncated": 0
+            },
+            "ranks": {
+              "first_llm_witness": {
+                "n": 131,
+                "mean": 3.6106870229007635,
+                "median": 3,
+                "at_1": 48
+              },
+              "first_llm_witness_in_selected_gold": {
+                "n": 32,
+                "mean": 2.59375,
+                "median": 1.0,
+                "at_1": 18
+              },
+              "first_llm_witness_in_selected_non_gold": {
+                "n": 99,
+                "mean": 3.9393939393939394,
+                "median": 3,
+                "at_1": 30
+              },
+              "first_gold_candidate": {
+                "n": 32,
+                "mean": 3.40625,
+                "median": 3.0,
+                "at_1": 10
+              },
+              "first_accepted_label_in_gold_count": 14
+            }
+          },
+          {
+            "experiment": 2,
+            "mode": "live",
+            "n_articles": 250,
+            "n_positive": 32,
+            "n_selected": 131,
+            "lm_calls": 1663,
+            "vs_labels": {
+              "precision": 0.2443,
+              "recall": 1.0,
+              "f1": 0.3926,
+              "n_pred": 131,
+              "tp": 32,
+              "fp": 99,
+              "fn": 0
+            },
+            "vs_join_full": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "n_pred": 131,
+              "tp": 131,
+              "fp": 0,
+              "fn": 0
+            },
+            "panel_label_topk": {
+              "5": {
+                "rank_precision": 0.3281,
+                "precision": 0.0875,
+                "recall": 0.3281,
+                "f1": 0.1336
+              },
+              "10": {
+                "rank_precision": 0.3281,
+                "precision": 0.0437,
+                "recall": 0.3281,
+                "f1": 0.0755
+              },
+              "20": {
+                "rank_precision": 0.3281,
+                "precision": 0.0219,
+                "recall": 0.3281,
+                "f1": 0.0405
+              }
+            },
+            "policy": null,
+            "threshold": null,
+            "timing": {
+              "whole_s": 1785.07,
+              "test_only_direct_s": 1785.07,
+              "scope": "test run and result writing"
+            },
+            "source_files": [
+              "experiment2/llama3.1-70b/haematologic/n=250/summary_early.json",
+              "experiment2/llama3.1-70b/haematologic/n=250/early_stop_join.csv",
+              "experiment2/llama3.1-70b/haematologic/n=250/early_stop_semi.csv",
+              "experiment2_total_wall_s.txt"
+            ],
+            "diagnostics": {
+              "defaulting_to_true": 0,
+              "output_token_limit": 0,
+              "server_completed_requests": 1663,
+              "server_truncated": 0
+            },
+            "ranks": {
+              "first_llm_witness": {
+                "n": 131,
+                "mean": 3.6106870229007635,
+                "median": 3,
+                "at_1": 48
+              },
+              "first_llm_witness_in_selected_gold": {
+                "n": 32,
+                "mean": 2.59375,
+                "median": 1.0,
+                "at_1": 18
+              },
+              "first_llm_witness_in_selected_non_gold": {
+                "n": 99,
+                "mean": 3.9393939393939394,
+                "median": 3,
+                "at_1": 30
+              },
+              "first_gold_candidate": {
+                "n": 32,
+                "mean": 3.40625,
+                "median": 3.0,
+                "at_1": 10
+              },
+              "first_accepted_label_in_gold_count": 14
+            }
+          },
+          {
+            "experiment": 3,
+            "mode": "live",
+            "n_articles": 250,
+            "n_positive": 32,
+            "n_selected": 131,
+            "lm_calls": 1593,
+            "vs_labels": {
+              "precision": 0.2443,
+              "recall": 1.0,
+              "f1": 0.3926,
+              "n_pred": 131,
+              "tp": 32,
+              "fp": 99,
+              "fn": 0
+            },
+            "vs_join_full": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "n_pred": 131,
+              "tp": 131,
+              "fp": 0,
+              "fn": 0
+            },
+            "panel_label_topk": {
+              "5": {
+                "rank_precision": 0.2865,
+                "precision": 0.0688,
+                "recall": 0.2865,
+                "f1": 0.1079
+              },
+              "10": {
+                "rank_precision": 0.2865,
+                "precision": 0.0344,
+                "recall": 0.2865,
+                "f1": 0.0603
+              },
+              "20": {
+                "rank_precision": 0.2865,
+                "precision": 0.0172,
+                "recall": 0.2865,
+                "f1": 0.0321
+              }
+            },
+            "policy": null,
+            "threshold": null,
+            "timing": {
+              "whole_s": 1793.74,
+              "test_only_direct_s": 1793.74,
+              "llm_stage_wall_s": 1757.82,
+              "scoring_internal_s": 21.0164832570008,
+              "scoring_external_s": 28.93,
+              "scope": "test run and result writing"
+            },
+            "diagnostics": {
+              "defaulting_to_true": 0,
+              "output_token_limit": 0,
+              "server_completed_requests": 1593,
+              "server_truncated": 0
+            },
+            "source_files": [
+              "experiment3/summary.json",
+              "experiment3/articles.json",
+              "test_e5.json",
+              "experiment3_workflow/total_wall_s.txt",
+              "experiment3_wall_s.txt"
+            ],
+            "ranks": {
+              "first_llm_witness": {
+                "n": 131,
+                "mean": 3.0763358778625953,
+                "median": 2,
+                "at_1": 56
+              },
+              "first_llm_witness_in_selected_gold": {
+                "n": 32,
+                "mean": 2.21875,
+                "median": 1.0,
+                "at_1": 17
+              },
+              "first_llm_witness_in_selected_non_gold": {
+                "n": 99,
+                "mean": 3.3535353535353534,
+                "median": 2,
+                "at_1": 39
+              },
+              "first_gold_candidate": {
+                "n": 32,
+                "mean": 3.71875,
+                "median": 3.0,
+                "at_1": 6
+              },
+              "first_accepted_label_in_gold_count": 11
+            }
+          },
+          {
+            "experiment": 4,
+            "mode": "live",
+            "n_articles": 250,
+            "n_positive": 32,
+            "n_selected": 131,
+            "lm_calls": 1693,
+            "vs_labels": {
+              "precision": 0.2443,
+              "recall": 1.0,
+              "f1": 0.3926,
+              "n_pred": 131,
+              "tp": 32,
+              "fp": 99,
+              "fn": 0
+            },
+            "vs_join_full": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "n_pred": 131,
+              "tp": 131,
+              "fp": 0,
+              "fn": 0
+            },
+            "panel_label_topk": {
+              "5": {
+                "rank_precision": 0.5312,
+                "precision": 0.125,
+                "recall": 0.5312,
+                "f1": 0.1975
+              },
+              "10": {
+                "rank_precision": 0.5312,
+                "precision": 0.0625,
+                "recall": 0.5312,
+                "f1": 0.1101
+              },
+              "20": {
+                "rank_precision": 0.5312,
+                "precision": 0.0312,
+                "recall": 0.5312,
+                "f1": 0.0585
+              }
+            },
+            "policy": null,
+            "threshold": null,
+            "timing": {
+              "whole_s": 1813.06,
+              "test_only_direct_s": 1813.06,
+              "llm_stage_wall_s": 1777.87,
+              "scoring_internal_s": 20.277268403999187,
+              "scoring_external_s": 28.19,
+              "scope": "test run and result writing"
+            },
+            "diagnostics": {
+              "defaulting_to_true": 0,
+              "output_token_limit": 0,
+              "server_completed_requests": 1693,
+              "server_truncated": 0
+            },
+            "source_files": [
+              "experiment4/summary.json",
+              "experiment4/articles.json",
+              "test_biolord.json",
+              "experiment4_workflow/total_wall_s.txt",
+              "experiment4_wall_s.txt"
+            ],
+            "ranks": {
+              "first_llm_witness": {
+                "n": 131,
+                "mean": 3.8396946564885495,
+                "median": 3,
+                "at_1": 41
+              },
+              "first_llm_witness_in_selected_gold": {
+                "n": 32,
+                "mean": 2.125,
+                "median": 1.0,
+                "at_1": 19
+              },
+              "first_llm_witness_in_selected_non_gold": {
+                "n": 99,
+                "mean": 4.393939393939394,
+                "median": 4,
+                "at_1": 22
+              },
+              "first_gold_candidate": {
+                "n": 32,
+                "mean": 2.65625,
+                "median": 1.5,
+                "at_1": 16
+              },
+              "first_accepted_label_in_gold_count": 20
+            }
+          },
+          {
+            "experiment": 5,
+            "mode": "live",
+            "n_articles": 250,
+            "n_positive": 32,
+            "n_selected": 130,
+            "lm_calls": 1653,
+            "vs_labels": {
+              "precision": 0.2462,
+              "recall": 1.0,
+              "f1": 0.3951,
+              "n_pred": 130,
+              "tp": 32,
+              "fp": 98,
+              "fn": 0
+            },
+            "vs_join_full": {
+              "precision": 1.0,
+              "recall": 0.9924,
+              "f1": 0.9962,
+              "n_pred": 130,
+              "tp": 130,
+              "fp": 0,
+              "fn": 1
+            },
+            "panel_label_topk": {
+              "5": {
+                "rank_precision": 0.5312,
+                "precision": 0.125,
+                "recall": 0.5312,
+                "f1": 0.1975
+              },
+              "10": {
+                "rank_precision": 0.5312,
+                "precision": 0.0625,
+                "recall": 0.5312,
+                "f1": 0.1101
+              },
+              "20": {
+                "rank_precision": 0.5312,
+                "precision": 0.0312,
+                "recall": 0.5312,
+                "f1": 0.0585
+              }
+            },
+            "policy": "conservative",
+            "threshold": 0.08751446008682251,
+            "timing": {
+              "whole_s": 2043.53,
+              "test_only_direct_s": null,
+              "llm_stage_wall_s": 1737.32,
+              "scoring_internal_s": 23.23778602099992,
+              "scoring_external_s": 31.18,
+              "scope": "validation+calibration+test and result writing",
+              "validation_score_s": 260.84,
+              "calibration_command_s": 0.18,
+              "preparation_commands_sum_s": 261.02,
+              "test_after_subtracting_commands_estimate_s": 1782.51
+            },
+            "diagnostics": {
+              "defaulting_to_true": 0,
+              "output_token_limit": 0,
+              "server_completed_requests": 1653,
+              "server_truncated": 0
+            },
+            "source_files": [
+              "experiment5_conservative/summary.json",
+              "experiment5_conservative/articles.json",
+              "test_biolord_exp5.json",
+              "experiment5_conservative_workflow/total_wall_s.txt",
+              "experiment5_conservative_wall_s.txt"
+            ],
+            "ranks": {
+              "first_llm_witness": {
+                "n": 130,
+                "mean": 3.792307692307692,
+                "median": 3.0,
+                "at_1": 41
+              },
+              "first_llm_witness_in_selected_gold": {
+                "n": 32,
+                "mean": 2.125,
+                "median": 1.0,
+                "at_1": 19
+              },
+              "first_llm_witness_in_selected_non_gold": {
+                "n": 98,
+                "mean": 4.336734693877551,
+                "median": 3.5,
+                "at_1": 22
+              },
+              "first_gold_candidate": {
+                "n": 32,
+                "mean": 2.65625,
+                "median": 1.5,
+                "at_1": 16
+              },
+              "first_accepted_label_in_gold_count": 20
+            },
+            "gate": {
+              "base_experiment": 4,
+              "pruned_test_n": 4,
+              "pruned_test_gold_n": 0,
+              "pruned_test_ids": [
+                5,
+                12,
+                224,
+                239
+              ],
+              "pruned_test_gold_ids": [],
+              "pruned_test_gold_previously_selected": [],
+              "gold_lost_vs_base": [],
+              "gold_gained_vs_base": [],
+              "non_gold_lost_vs_base_n": 1,
+              "non_gold_gained_vs_base_n": 0,
+              "validation": {
+                "threshold": 0.08751446008682251,
+                "target_retention": 1.0,
+                "n_positive": 343,
+                "n_pruned": 67,
+                "n_positive_pruned": 0,
+                "observed_positive_retention": 1.0
+              }
+            }
+          },
+          {
+            "experiment": 5,
+            "mode": "replay",
+            "n_articles": 250,
+            "n_positive": 32,
+            "n_selected": 130,
+            "lm_calls": 1653,
+            "vs_labels": {
+              "precision": 0.2462,
+              "recall": 1.0,
+              "f1": 0.3951,
+              "n_pred": 130,
+              "tp": 32,
+              "fp": 98,
+              "fn": 0
+            },
+            "vs_join_full": {
+              "precision": 1.0,
+              "recall": 0.9924,
+              "f1": 0.9962,
+              "n_pred": 130,
+              "tp": 130,
+              "fp": 0,
+              "fn": 1
+            },
+            "panel_label_topk": {
+              "5": {
+                "rank_precision": 0.5312,
+                "precision": 0.125,
+                "recall": 0.5312,
+                "f1": 0.1975
+              },
+              "10": {
+                "rank_precision": 0.5312,
+                "precision": 0.0625,
+                "recall": 0.5312,
+                "f1": 0.1101
+              },
+              "20": {
+                "rank_precision": 0.5312,
+                "precision": 0.0312,
+                "recall": 0.5312,
+                "f1": 0.0585
+              }
+            },
+            "policy": "conservative",
+            "threshold": 0.08751446008682251,
+            "timing": null,
+            "source_files": [
+              "experiment5_conservative_replay.json"
+            ],
+            "ranks": {
+              "first_llm_witness": {
+                "n": 130,
+                "mean": 3.792307692307692,
+                "median": 3.0,
+                "at_1": 41
+              },
+              "first_llm_witness_in_selected_gold": {
+                "n": 32,
+                "mean": 2.125,
+                "median": 1.0,
+                "at_1": 19
+              },
+              "first_llm_witness_in_selected_non_gold": {
+                "n": 98,
+                "mean": 4.336734693877551,
+                "median": 3.5,
+                "at_1": 22
+              },
+              "first_gold_candidate": {
+                "n": 32,
+                "mean": 2.65625,
+                "median": 1.5,
+                "at_1": 16
+              },
+              "first_accepted_label_in_gold_count": 20
+            },
+            "gate": {
+              "base_experiment": 4,
+              "pruned_test_n": 4,
+              "pruned_test_gold_n": 0,
+              "pruned_test_ids": [
+                5,
+                12,
+                224,
+                239
+              ],
+              "pruned_test_gold_ids": [],
+              "pruned_test_gold_previously_selected": [],
+              "gold_lost_vs_base": [],
+              "gold_gained_vs_base": [],
+              "non_gold_lost_vs_base_n": 1,
+              "non_gold_gained_vs_base_n": 0,
+              "validation": {
+                "threshold": 0.08751446008682251,
+                "target_retention": 1.0,
+                "n_positive": 343,
+                "n_pruned": 67,
+                "n_positive_pruned": 0,
+                "observed_positive_retention": 1.0
+              }
+            }
+          },
+          {
+            "experiment": 5,
+            "mode": "replay",
+            "n_articles": 250,
+            "n_positive": 32,
+            "n_selected": 124,
+            "lm_calls": 1444,
+            "vs_labels": {
+              "precision": 0.2581,
+              "recall": 1.0,
+              "f1": 0.4103,
+              "n_pred": 124,
+              "tp": 32,
+              "fp": 92,
+              "fn": 0
+            },
+            "vs_join_full": {
+              "precision": 1.0,
+              "recall": 0.9466,
+              "f1": 0.9725,
+              "n_pred": 124,
+              "tp": 124,
+              "fp": 0,
+              "fn": 7
+            },
+            "panel_label_topk": {
+              "5": {
+                "rank_precision": 0.5312,
+                "precision": 0.125,
+                "recall": 0.5312,
+                "f1": 0.1975
+              },
+              "10": {
+                "rank_precision": 0.5312,
+                "precision": 0.0625,
+                "recall": 0.5312,
+                "f1": 0.1101
+              },
+              "20": {
+                "rank_precision": 0.5312,
+                "precision": 0.0312,
+                "recall": 0.5312,
+                "f1": 0.0585
+              }
+            },
+            "policy": "retain_95",
+            "threshold": 0.14462801814079285,
+            "timing": null,
+            "source_files": [
+              "experiment5_retain_95_replay.json"
+            ],
+            "ranks": {
+              "first_llm_witness": {
+                "n": 124,
+                "mean": 3.8225806451612905,
+                "median": 3.0,
+                "at_1": 40
+              },
+              "first_llm_witness_in_selected_gold": {
+                "n": 32,
+                "mean": 2.125,
+                "median": 1.0,
+                "at_1": 19
+              },
+              "first_llm_witness_in_selected_non_gold": {
+                "n": 92,
+                "mean": 4.413043478260869,
+                "median": 4.0,
+                "at_1": 21
+              },
+              "first_gold_candidate": {
+                "n": 32,
+                "mean": 2.65625,
+                "median": 1.5,
+                "at_1": 16
+              },
+              "first_accepted_label_in_gold_count": 20
+            },
+            "gate": {
+              "base_experiment": 4,
+              "pruned_test_n": 29,
+              "pruned_test_gold_n": 0,
+              "pruned_test_ids": [
+                5,
+                12,
+                21,
+                23,
+                24,
+                41,
+                47,
+                50,
+                59,
+                74,
+                83,
+                86,
+                90,
+                103,
+                106,
+                108,
+                122,
+                123,
+                132,
+                170,
+                181,
+                183,
+                184,
+                187,
+                193,
+                223,
+                224,
+                231,
+                239
+              ],
+              "pruned_test_gold_ids": [],
+              "pruned_test_gold_previously_selected": [],
+              "gold_lost_vs_base": [],
+              "gold_gained_vs_base": [],
+              "non_gold_lost_vs_base_n": 7,
+              "non_gold_gained_vs_base_n": 0,
+              "validation": {
+                "threshold": 0.14462801814079285,
+                "target_retention": 0.95,
+                "n_positive": 343,
+                "n_pruned": 334,
+                "n_positive_pruned": 17,
+                "observed_positive_retention": 0.9504373177842566
+              }
+            }
+          }
+        ],
+        "completion_order": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "selected_set_and_rank_comparisons": [
+          {
+            "base": 1,
+            "target": 2,
+            "common_selected_n": 131,
+            "selection_symmetric_diff_n": 0,
+            "first_llm_mean_base_on_common": 3.6106870229007635,
+            "first_llm_mean_target_on_common": 3.6106870229007635
+          },
+          {
+            "base": 2,
+            "target": 3,
+            "common_selected_n": 131,
+            "selection_symmetric_diff_n": 0,
+            "first_llm_mean_base_on_common": 3.6106870229007635,
+            "first_llm_mean_target_on_common": 3.0763358778625953
+          },
+          {
+            "base": 2,
+            "target": 4,
+            "common_selected_n": 131,
+            "selection_symmetric_diff_n": 0,
+            "first_llm_mean_base_on_common": 3.6106870229007635,
+            "first_llm_mean_target_on_common": 3.8396946564885495
+          },
+          {
+            "base": 2,
+            "target": 5,
+            "common_selected_n": 130,
+            "selection_symmetric_diff_n": 1,
+            "first_llm_mean_base_on_common": 3.5615384615384613,
+            "first_llm_mean_target_on_common": 3.792307692307692
+          },
+          {
+            "base": 4,
+            "target": 5,
+            "common_selected_n": 130,
+            "selection_symmetric_diff_n": 1,
+            "first_llm_mean_base_on_common": 3.792307692307692,
+            "first_llm_mean_target_on_common": 3.792307692307692
+          }
+        ],
+        "source": "raw/05_haematologic.tar.gz"
+      }
+    },
+    {
+      "report_date": "2026-12-08",
+      "original_file": "2026-12-08/metrics.json",
+      "original_sha256": "0ae3fc7ee7a0be7bb61252d93fd5f14197d754c5aeee8be715f0490607452157",
+      "original_index": 2,
+      "run": {
+        "kind": "gpu_score_only",
+        "panel": "haematologic",
+        "llm_present": false,
+        "stages": {
+          "test_e5": {
+            "model": "intfloat/e5-base-v2",
+            "split": "test",
+            "n": 250,
+            "n_chunks": 710,
+            "cpu_wall_s": 28.93,
+            "gpu_only_wall_s": 19.38,
+            "cpu_internal_s": 21.0164832570008,
+            "gpu_only_internal_s": 10.327084418000595,
+            "changed_label_order_documents": 0,
+            "cpu_null": 0,
+            "gpu_null": 0,
+            "max_absolute_score_delta": 5.960464477539062e-07,
+            "cpu_source": [
+              "test_e5.json",
+              "test_e5_score_wall_s.txt"
+            ],
+            "gpu_source": [
+              "test_e5.json",
+              "test_e5_wall_s.txt"
+            ]
+          },
+          "validation": {
+            "model": "FremyCompany/BioLORD-2023",
+            "split": "validation",
+            "n": 2886,
+            "n_chunks": 8145,
+            "cpu_wall_s": 260.84,
+            "gpu_only_wall_s": 72.0,
+            "cpu_internal_s": 252.70861507100017,
+            "gpu_only_internal_s": 62.66755768499934,
+            "changed_label_order_documents": 0,
+            "cpu_null": 0,
+            "gpu_null": 0,
+            "max_absolute_score_delta": 2.0563602447509766e-05,
+            "cpu_source": [
+              "validation_biolord.json",
+              "validation_biolord_wall_s.txt"
+            ],
+            "gpu_source": [
+              "validation_biolord.json",
+              "validation_biolord_wall_s.txt"
+            ]
+          },
+          "exp4_test": {
+            "model": "FremyCompany/BioLORD-2023",
+            "split": "test",
+            "n": 250,
+            "n_chunks": 710,
+            "cpu_wall_s": 28.19,
+            "gpu_only_wall_s": 19.59,
+            "cpu_internal_s": 20.277268403999187,
+            "gpu_only_internal_s": 10.535634763999042,
+            "changed_label_order_documents": 0,
+            "cpu_null": 0,
+            "gpu_null": 0,
+            "max_absolute_score_delta": 9.313225746154785e-07,
+            "cpu_source": [
+              "test_biolord.json",
+              "test_biolord_score_wall_s.txt"
+            ],
+            "gpu_source": [
+              "test_biolord.json",
+              "test_biolord_wall_s.txt"
+            ]
+          },
+          "exp5_test": {
+            "model": "FremyCompany/BioLORD-2023",
+            "split": "test",
+            "n": 250,
+            "n_chunks": 710,
+            "cpu_wall_s": 31.18,
+            "gpu_only_wall_s": 19.57,
+            "cpu_internal_s": 23.23778602099992,
+            "gpu_only_internal_s": 10.46056063800097,
+            "changed_label_order_documents": 0,
+            "cpu_null": 0,
+            "gpu_null": 0,
+            "max_absolute_score_delta": 9.313225746154785e-07,
+            "cpu_source": [
+              "test_biolord_exp5.json",
+              "test_biolord_exp5_score_wall_s.txt"
+            ],
+            "gpu_source": [
+              "test_biolord_exp5.json",
+              "test_biolord_exp5_wall_s.txt"
+            ]
+          }
+        },
+        "gate_audit": {
+          "conservative": {
+            "cpu_threshold": 0.08751446008682251,
+            "gpu_threshold": 0.08751446008682251,
+            "cpu_pruned_n": 4,
+            "gpu_pruned_n": 4,
+            "pruned_id_symmetric_diff_n": 0
+          },
+          "retain_95": {
+            "cpu_threshold": 0.14462801814079285,
+            "gpu_threshold": 0.14462816715240479,
+            "cpu_pruned_n": 29,
+            "gpu_pruned_n": 29,
+            "pruned_id_symmetric_diff_n": 0
+          }
+        },
+        "whole_gpu_substitution_estimate": {
+          "3": {
+            "whole_estimated_s": 1784.19,
+            "cpu_score_removed_s": 28.93,
+            "gpu_only_score_added_s": 19.38,
+            "validation_included": false,
+            "liver_exp4_test_proxy_for_exp5": false
+          },
+          "4": {
+            "whole_estimated_s": 1804.46,
+            "cpu_score_removed_s": 28.19,
+            "gpu_only_score_added_s": 19.59,
+            "validation_included": false,
+            "liver_exp4_test_proxy_for_exp5": false
+          },
+          "5": {
+            "whole_estimated_s": 1843.08,
+            "cpu_score_removed_s": 292.02,
+            "gpu_only_score_added_s": 91.57,
+            "validation_included": true,
+            "liver_exp4_test_proxy_for_exp5": false
+          }
+        },
+        "device": "Tesla V100-SXM2-16GB",
+        "source": "raw/05_haematologic_gpu_aux.tar.gz"
+      }
+    }
+  ]
+}
