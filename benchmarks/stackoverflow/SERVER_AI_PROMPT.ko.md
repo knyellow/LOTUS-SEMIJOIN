@@ -1,5 +1,7 @@
 # 서버 AI 실행 요청 · Stack Overflow
 
+세 벤치마크 전체의 실행은 [통합 서버 AI 요청](../SERVER_AI_ALL_BENCHMARKS.ko.md)에서 시작합니다. PR #9 HEAD를 한 번 고정하고 간 → 혈액 → Stack Overflow를 순서대로 실행합니다. 각 묶음의 실측·집계와 GPU 노드 밖 백업을 검증한 뒤 다음 묶음으로 넘어갑니다. 아래는 이 패널의 세부 절차입니다. 통합 실행의 백업은 RUN_ROOT 전체를 대상으로 하며, 패널이 끝나도 감시를 유지하고 최종 종합표·보고서까지 검증한 뒤 종료합니다.
+
 아래 내용을 실험 서버의 AI에게 전달합니다. [GPU 실행·시간 측정 PR #9](https://github.com/knyellow/LOTUS-SEMIJOIN/pull/9) · [Stack Overflow 실행 문서](README.ko.md)
 
 ```text
@@ -17,7 +19,7 @@ comparison.json에서 실측 5행, 보조 replay 2행, missing_experiments=[], m
 
 실행 전 GPU 노드와 다른 수신 서버의 백업 경로를 정하고 접근을 확인해. 런처와 별도로 결과 폴더 전체를 10분마다 수신 서버에 동기화해. completed_experiments.log에 각 실측 완료가 찍히거나 런처가 실패·중단되면 즉시 한 번 더 복사해. 수신 쪽에서 성공 시각과 오류를 기록하고, 복사가 실패하면 재시도해. 마지막 replay와 comparison.json까지 생성된 뒤 최종 동기화를 하고 백업 작업을 종료해.
 
-실험이 끝나면 최종 동기화한 결과 폴더 전체를 .tar.gz로 묶어줘. GPU 보조 측정 폴더를 별도로 만들었다면 그것도 묶어줘. tar -tzf로 input/ 전체, 1·2번의 태그별 *_join.csv, 3번과 두 5번의 articles.json과 원본 test 점수 JSON, 공유 validation 점수와 thresholds.json, replay·comparison, 서버와 실험 로그·타이머 및 진행 기록이 들어갔는지 확인해줘. 이 원본으로 RP@K와 태그 F1@K를 재계산할 수 있어야 해.
+실험이 끝나면 최종 동기화한 결과 폴더 전체를 .tar.gz로 묶어줘. tar -tzf로 input/ 전체, 1·2번의 태그별 *_join.csv, 3번과 두 5번의 articles.json과 원본 test 점수 JSON, 공유 validation 점수와 thresholds.json, replay·comparison, 서버와 실험 로그·타이머 및 진행 기록이 들어갔는지 확인해줘. 이 원본으로 RP@K와 태그 F1@K를 재계산할 수 있어야 해.
 
 예약이 끝난 뒤에도 내가 받을 수 있는 기존 저장소에 각 .tar.gz와 .tar.gz.sha256을 같이 복사하고, 내려받을 쪽에서 접근과 체크섬을 확인해줘. 마지막 답에는 내려받을 호스트, 두 파일의 절대경로, 파일 크기·SHA-256, VS Code Remote에서 받을 경로나 로컬 scp 명령을 적어줘. 종료 뒤에 접근 가능한 경로를 확보할 수 없으면 예약이 남아 있을 때 알려줘. 중단되면 같은 방식으로 남은 전체 결과를 보존하고 빠진 파일을 적어줘.
 ```
