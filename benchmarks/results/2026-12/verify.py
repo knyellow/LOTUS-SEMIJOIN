@@ -1,5 +1,6 @@
 """Check the published December results offline with Python's standard library."""
 
+import argparse
 import csv
 import hashlib
 import io
@@ -10,7 +11,6 @@ from pathlib import Path
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parent
-PANELS = ("liver", "haematologic", "stackoverflow")
 
 
 def check(actual, expected, context):
@@ -24,7 +24,8 @@ def csv_rows(data):
 
 def check_files(directory, archive, sources):
     """Each loose payload and ZIP member must have one matching manifest row."""
-    paths = {p.name for p in directory.iterdir() if p.is_file() and p.name != "evidence.zip"}
+    reports = {"evidence.zip", "README.ko.md", "results.csv", "sources.csv"}
+    paths = {p.name for p in directory.iterdir() if p.is_file() and p.name not in reports}
     members = archive.namelist()
     check(len(set(members)), len(members), "duplicate ZIP members")
     paths.update("evidence.zip!" + name for name in members)
@@ -153,14 +154,16 @@ def check_panel(panel, archive, rows):
 
 
 if __name__ == "__main__":
-    results = csv_rows((ROOT / "results.csv").read_bytes())
-    sources = csv_rows((ROOT / "sources.csv").read_bytes())
-    for table in (results, sources):
-        check({r["panel"] for r in table}, set(PANELS), "panels")
-    for panel in PANELS:
-        directory = ROOT / panel
-        rows = [r for r in results if r["panel"] == panel]
-        with ZipFile(directory / "evidence.zip") as archive:
-            check_files(directory, archive, [r for r in sources if r["panel"] == panel])
-            check_panel(panel, archive, rows)
-        print(f"{panel}: verified {len(rows)} result rows and source hashes")
+    panels = sorted(p.name for p in ROOT.iterdir() if (p / "results.csv").is_file())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("panel", choices=panels, help="Benchmark results to verify")
+    panel = parser.parse_args().panel
+    directory = ROOT / panel
+    rows = csv_rows((directory / "results.csv").read_bytes())
+    sources = csv_rows((directory / "sources.csv").read_bytes())
+    for table in (rows, sources):
+        check({row["panel"] for row in table}, {panel}, "panel")
+    with ZipFile(directory / "evidence.zip") as archive:
+        check_files(directory, archive, sources)
+        check_panel(panel, archive, rows)
+    print(f"{panel}: verified {len(rows)} result rows and {len(sources)} source hashes")
