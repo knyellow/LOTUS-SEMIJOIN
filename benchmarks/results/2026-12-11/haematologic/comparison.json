@@ -1,0 +1,580 @@
+{
+  "reference_scores_sha256": "f43311efc70060fdcc2b80461356ff030ad94f86f5c1fd092f0ff2f30e9106f0",
+  "results": [
+    {
+      "experiment": 1,
+      "mode": "live",
+      "source": "experiment1/llama3.1-70b/haematologic/n=250/summary_full.json",
+      "threshold": null,
+      "threshold_source": null,
+      "n_articles": 250,
+      "n_positive": 32,
+      "n_selected": 131,
+      "lm_calls": 2500,
+      "lm_calls_kind": "logical_pair_evaluations",
+      "vs_labels": {
+        "precision": 0.2443,
+        "recall": 1.0,
+        "f1": 0.3926,
+        "n_pred": 131,
+        "tp": 32,
+        "fp": 99,
+        "fn": 0
+      },
+      "vs_join_full": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "n_pred": 131,
+        "tp": 131,
+        "fp": 0,
+        "fn": 0
+      },
+      "panel_label_topk": {
+        "5": {
+          "rank_precision": 0.849,
+          "precision": 0.225,
+          "recall": 0.849,
+          "f1": 0.3438
+        },
+        "10": {
+          "rank_precision": 0.8958,
+          "precision": 0.1187,
+          "recall": 0.8958,
+          "f1": 0.2051
+        },
+        "20": {
+          "rank_precision": 0.8958,
+          "precision": 0.0594,
+          "recall": 0.8958,
+          "f1": 0.1099
+        }
+      },
+      "panel_label_rank_precision": {
+        "rp_at_5": 0.849,
+        "rp_at_10": 0.8958,
+        "rp_at_20": 0.8958
+      },
+      "preparation_wall_s": 0.0,
+      "test_wall_s": 7203.51,
+      "first_use_wall_s": 7203.51,
+      "total_wall_s": 7203.51
+    },
+    {
+      "experiment": 2,
+      "mode": "live",
+      "source": "experiment2/llama3.1-70b/haematologic/n=250/summary_early.json",
+      "threshold": null,
+      "threshold_source": null,
+      "n_articles": 250,
+      "n_positive": 32,
+      "n_selected": 131,
+      "lm_calls": 1663,
+      "lm_calls_kind": "logical_pair_evaluations",
+      "vs_labels": {
+        "precision": 0.2443,
+        "recall": 1.0,
+        "f1": 0.3926,
+        "n_pred": 131,
+        "tp": 32,
+        "fp": 99,
+        "fn": 0
+      },
+      "vs_join_full": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "n_pred": 131,
+        "tp": 131,
+        "fp": 0,
+        "fn": 0
+      },
+      "panel_label_topk": {
+        "5": {
+          "rank_precision": 0.3281,
+          "precision": 0.0875,
+          "recall": 0.3281,
+          "f1": 0.1336
+        },
+        "10": {
+          "rank_precision": 0.3281,
+          "precision": 0.0437,
+          "recall": 0.3281,
+          "f1": 0.0755
+        },
+        "20": {
+          "rank_precision": 0.3281,
+          "precision": 0.0219,
+          "recall": 0.3281,
+          "f1": 0.0405
+        }
+      },
+      "panel_label_rank_precision": {
+        "rp_at_5": 0.3281,
+        "rp_at_10": 0.3281,
+        "rp_at_20": 0.3281
+      },
+      "preparation_wall_s": 0.0,
+      "test_wall_s": 1767.14,
+      "first_use_wall_s": 1767.14,
+      "total_wall_s": 1767.14
+    },
+    {
+      "experiment": 3,
+      "mode": "live",
+      "source": "experiment3",
+      "threshold": null,
+      "threshold_source": {
+        "kind": "disabled"
+      },
+      "n_articles": 250,
+      "n_positive": 32,
+      "n_selected": 130,
+      "lm_calls": 1601,
+      "lm_calls_kind": "logical_pair_evaluations",
+      "vs_labels": {
+        "precision": 0.2462,
+        "recall": 1.0,
+        "f1": 0.3951,
+        "n_pred": 130,
+        "tp": 32,
+        "fp": 98,
+        "fn": 0
+      },
+      "vs_join_full": {
+        "precision": 1.0,
+        "recall": 0.9924,
+        "f1": 0.9962,
+        "n_pred": 130,
+        "tp": 130,
+        "fp": 0,
+        "fn": 1
+      },
+      "panel_label_topk": {
+        "5": {
+          "rank_precision": 0.2865,
+          "precision": 0.0688,
+          "recall": 0.2865,
+          "f1": 0.1079
+        },
+        "10": {
+          "rank_precision": 0.2865,
+          "precision": 0.0344,
+          "recall": 0.2865,
+          "f1": 0.0603
+        },
+        "20": {
+          "rank_precision": 0.2865,
+          "precision": 0.0172,
+          "recall": 0.2865,
+          "f1": 0.0321
+        }
+      },
+      "panel_label_rank_precision": {
+        "rp_at_5": 0.2865,
+        "rp_at_10": 0.2865,
+        "rp_at_20": 0.2865
+      },
+      "preparation_wall_s": 0.0,
+      "test_wall_s": 1785.92,
+      "first_use_wall_s": 1785.92,
+      "total_wall_s": 1785.92
+    },
+    {
+      "experiment": 4,
+      "mode": "live",
+      "source": "experiment4",
+      "threshold": null,
+      "threshold_source": {
+        "kind": "disabled"
+      },
+      "n_articles": 250,
+      "n_positive": 32,
+      "n_selected": 131,
+      "lm_calls": 1690,
+      "lm_calls_kind": "logical_pair_evaluations",
+      "vs_labels": {
+        "precision": 0.2443,
+        "recall": 1.0,
+        "f1": 0.3926,
+        "n_pred": 131,
+        "tp": 32,
+        "fp": 99,
+        "fn": 0
+      },
+      "vs_join_full": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "n_pred": 131,
+        "tp": 131,
+        "fp": 0,
+        "fn": 0
+      },
+      "panel_label_topk": {
+        "5": {
+          "rank_precision": 0.5312,
+          "precision": 0.125,
+          "recall": 0.5312,
+          "f1": 0.1975
+        },
+        "10": {
+          "rank_precision": 0.5312,
+          "precision": 0.0625,
+          "recall": 0.5312,
+          "f1": 0.1101
+        },
+        "20": {
+          "rank_precision": 0.5312,
+          "precision": 0.0312,
+          "recall": 0.5312,
+          "f1": 0.0585
+        }
+      },
+      "panel_label_rank_precision": {
+        "rp_at_5": 0.5312,
+        "rp_at_10": 0.5312,
+        "rp_at_20": 0.5312
+      },
+      "preparation_wall_s": 0.0,
+      "test_wall_s": 1797.65,
+      "first_use_wall_s": 1797.65,
+      "total_wall_s": 1797.65
+    },
+    {
+      "experiment": 5,
+      "mode": "live",
+      "source": "experiment5_conservative",
+      "threshold": 0.08751446008682251,
+      "threshold_source": {
+        "kind": "validation_calibration",
+        "policy": "conservative",
+        "calibration_sha256": "35bfdb79ecc79b65111d9b455e1b0f2f55632524891cf0992b14741c5bb616dd",
+        "validation_input_sha256": "18055c2fb311a5a5fd06343dfc4a3865cfea245862448bc3470e964406d3be95"
+      },
+      "n_articles": 250,
+      "n_positive": 32,
+      "n_selected": 130,
+      "lm_calls": 1653,
+      "lm_calls_kind": "logical_pair_evaluations",
+      "vs_labels": {
+        "precision": 0.2462,
+        "recall": 1.0,
+        "f1": 0.3951,
+        "n_pred": 130,
+        "tp": 32,
+        "fp": 98,
+        "fn": 0
+      },
+      "vs_join_full": {
+        "precision": 1.0,
+        "recall": 0.9924,
+        "f1": 0.9962,
+        "n_pred": 130,
+        "tp": 130,
+        "fp": 0,
+        "fn": 1
+      },
+      "panel_label_topk": {
+        "5": {
+          "rank_precision": 0.5312,
+          "precision": 0.125,
+          "recall": 0.5312,
+          "f1": 0.1975
+        },
+        "10": {
+          "rank_precision": 0.5312,
+          "precision": 0.0625,
+          "recall": 0.5312,
+          "f1": 0.1101
+        },
+        "20": {
+          "rank_precision": 0.5312,
+          "precision": 0.0312,
+          "recall": 0.5312,
+          "f1": 0.0585
+        }
+      },
+      "panel_label_rank_precision": {
+        "rp_at_5": 0.5312,
+        "rp_at_10": 0.5312,
+        "rp_at_20": 0.5312
+      },
+      "preparation_wall_s": 74.03,
+      "test_wall_s": 1799.36,
+      "first_use_wall_s": 1873.39,
+      "total_wall_s": 1873.39
+    },
+    {
+      "experiment": 5,
+      "mode": "live",
+      "source": "experiment5_retain_95",
+      "threshold": 0.14462816715240479,
+      "threshold_source": {
+        "kind": "validation_calibration",
+        "policy": "retain_95",
+        "calibration_sha256": "35bfdb79ecc79b65111d9b455e1b0f2f55632524891cf0992b14741c5bb616dd",
+        "validation_input_sha256": "18055c2fb311a5a5fd06343dfc4a3865cfea245862448bc3470e964406d3be95"
+      },
+      "n_articles": 250,
+      "n_positive": 32,
+      "n_selected": 124,
+      "lm_calls": 1444,
+      "lm_calls_kind": "logical_pair_evaluations",
+      "vs_labels": {
+        "precision": 0.2581,
+        "recall": 1.0,
+        "f1": 0.4103,
+        "n_pred": 124,
+        "tp": 32,
+        "fp": 92,
+        "fn": 0
+      },
+      "vs_join_full": {
+        "precision": 1.0,
+        "recall": 0.9466,
+        "f1": 0.9725,
+        "n_pred": 124,
+        "tp": 124,
+        "fp": 0,
+        "fn": 7
+      },
+      "panel_label_topk": {
+        "5": {
+          "rank_precision": 0.5312,
+          "precision": 0.125,
+          "recall": 0.5312,
+          "f1": 0.1975
+        },
+        "10": {
+          "rank_precision": 0.5312,
+          "precision": 0.0625,
+          "recall": 0.5312,
+          "f1": 0.1101
+        },
+        "20": {
+          "rank_precision": 0.5312,
+          "precision": 0.0312,
+          "recall": 0.5312,
+          "f1": 0.0585
+        }
+      },
+      "panel_label_rank_precision": {
+        "rp_at_5": 0.5312,
+        "rp_at_10": 0.5312,
+        "rp_at_20": 0.5312
+      },
+      "preparation_wall_s": 74.03,
+      "test_wall_s": 1548.41,
+      "first_use_wall_s": 1622.44,
+      "total_wall_s": 1622.44
+    },
+    {
+      "experiment": 5,
+      "mode": "replay",
+      "source": "experiment5_conservative_replay.json",
+      "threshold": 0.08751446008682251,
+      "threshold_source": {
+        "kind": "validation_calibration",
+        "policy": "conservative",
+        "calibration_sha256": "35bfdb79ecc79b65111d9b455e1b0f2f55632524891cf0992b14741c5bb616dd",
+        "validation_input_sha256": "18055c2fb311a5a5fd06343dfc4a3865cfea245862448bc3470e964406d3be95"
+      },
+      "n_articles": 250,
+      "n_positive": 32,
+      "n_selected": 130,
+      "lm_calls": 1650,
+      "lm_calls_kind": "replayed_logical_pair_evaluations",
+      "vs_labels": {
+        "precision": 0.2462,
+        "recall": 1.0,
+        "f1": 0.3951,
+        "n_pred": 130,
+        "tp": 32,
+        "fp": 98,
+        "fn": 0
+      },
+      "vs_join_full": {
+        "precision": 1.0,
+        "recall": 0.9924,
+        "f1": 0.9962,
+        "n_pred": 130,
+        "tp": 130,
+        "fp": 0,
+        "fn": 1
+      },
+      "panel_label_topk": {
+        "5": {
+          "rank_precision": 0.5312,
+          "precision": 0.125,
+          "recall": 0.5312,
+          "f1": 0.1975
+        },
+        "10": {
+          "rank_precision": 0.5312,
+          "precision": 0.0625,
+          "recall": 0.5312,
+          "f1": 0.1101
+        },
+        "20": {
+          "rank_precision": 0.5312,
+          "precision": 0.0312,
+          "recall": 0.5312,
+          "f1": 0.0585
+        }
+      },
+      "panel_label_rank_precision": {
+        "rp_at_5": 0.5312,
+        "rp_at_10": 0.5312,
+        "rp_at_20": 0.5312
+      },
+      "preparation_wall_s": null,
+      "test_wall_s": null,
+      "first_use_wall_s": null,
+      "total_wall_s": null
+    },
+    {
+      "experiment": 5,
+      "mode": "replay",
+      "source": "experiment5_retain_95_replay.json",
+      "threshold": 0.14462816715240479,
+      "threshold_source": {
+        "kind": "validation_calibration",
+        "policy": "retain_95",
+        "calibration_sha256": "35bfdb79ecc79b65111d9b455e1b0f2f55632524891cf0992b14741c5bb616dd",
+        "validation_input_sha256": "18055c2fb311a5a5fd06343dfc4a3865cfea245862448bc3470e964406d3be95"
+      },
+      "n_articles": 250,
+      "n_positive": 32,
+      "n_selected": 124,
+      "lm_calls": 1441,
+      "lm_calls_kind": "replayed_logical_pair_evaluations",
+      "vs_labels": {
+        "precision": 0.2581,
+        "recall": 1.0,
+        "f1": 0.4103,
+        "n_pred": 124,
+        "tp": 32,
+        "fp": 92,
+        "fn": 0
+      },
+      "vs_join_full": {
+        "precision": 1.0,
+        "recall": 0.9466,
+        "f1": 0.9725,
+        "n_pred": 124,
+        "tp": 124,
+        "fp": 0,
+        "fn": 7
+      },
+      "panel_label_topk": {
+        "5": {
+          "rank_precision": 0.5312,
+          "precision": 0.125,
+          "recall": 0.5312,
+          "f1": 0.1975
+        },
+        "10": {
+          "rank_precision": 0.5312,
+          "precision": 0.0625,
+          "recall": 0.5312,
+          "f1": 0.1101
+        },
+        "20": {
+          "rank_precision": 0.5312,
+          "precision": 0.0312,
+          "recall": 0.5312,
+          "f1": 0.0585
+        }
+      },
+      "panel_label_rank_precision": {
+        "rp_at_5": 0.5312,
+        "rp_at_10": 0.5312,
+        "rp_at_20": 0.5312
+      },
+      "preparation_wall_s": null,
+      "test_wall_s": null,
+      "first_use_wall_s": null,
+      "total_wall_s": null
+    }
+  ],
+  "missing_experiments": [],
+  "missing_pruning_policies": [],
+  "baseline_comparison": {
+    "status": "reported_fields_match_only",
+    "current": {
+      "reaction_set": "haematologic",
+      "prompt": "paper",
+      "reactions": [
+        "Neutropenia",
+        "Febrile neutropenia",
+        "Anaemia",
+        "Pancytopenia",
+        "Leukopenia",
+        "Thrombocytopenia",
+        "Haemolytic anaemia",
+        "Heparin-induced thrombocytopenia",
+        "Aplastic anaemia",
+        "Normocytic anaemia"
+      ],
+      "n_articles": 250,
+      "n_reactions": 10,
+      "n_gold": 32,
+      "model": "hosted_vllm/llama3.1-70b"
+    },
+    "sources": [
+      {
+        "summary_sha256": "943f3b41d649fcfe5548510e194e7be3df26aea3243a764ed942e7e4b3c378a0",
+        "methods": [
+          "join_full"
+        ],
+        "checked_fields": [
+          "reaction_set",
+          "prompt",
+          "reactions",
+          "runs.join_full.method",
+          "runs.join_full.n_articles",
+          "runs.join_full.n_reactions",
+          "runs.join_full.n_gold",
+          "runs.join_full.model"
+        ],
+        "missing_fields": [],
+        "ignored_methods": []
+      },
+      {
+        "summary_sha256": "d3c3b5a2e833dd3153601ab959da87c2f8663f722744c21797ad71b809927b59",
+        "methods": [
+          "early_stop"
+        ],
+        "checked_fields": [
+          "reaction_set",
+          "prompt",
+          "reactions",
+          "runs.early_stop.method",
+          "runs.early_stop.n_articles",
+          "runs.early_stop.n_reactions",
+          "runs.early_stop.n_gold",
+          "runs.early_stop.model"
+        ],
+        "missing_fields": [],
+        "ignored_methods": []
+      }
+    ],
+    "missing_methods": [],
+    "unverified": [
+      "historical_article_ids_and_exact_input_text",
+      "historical_dataset_revision",
+      "historical_prompt_text_and_parser_settings",
+      "historical_model_weights_and_server_configuration",
+      "historical_timing_scope_and_cache_state"
+    ]
+  },
+  "notes": [
+    "Article-level precision/recall/F1 values are recomputed from article ID sets and rounded to four decimals.",
+    "vs_join_full is null when experiment 1 is not supplied; an empty supplied full result is not missing.",
+    "Panel label top-k metrics average per-document scores over gold-positive documents. Precision divides by K and F1 is computed before averaging. Full Join uses candidate order and early stopping returns at most one accepted label. Missing pair CSVs or no panel positives yield null.",
+    "Historical row IDs/counts do not prove identical source articles, prompts, weights, or server state.",
+    "Compare fresh live test_wall_s values. The experiment 5 policies share one preparation measurement. Each row's first_use_wall_s (also total_wall_s) adds that shared measurement to its own test duration. Count preparation once for the study.",
+    "Replay LLM counts are simulated policy costs; aggregation and replay make no additional LLM calls."
+  ]
+}

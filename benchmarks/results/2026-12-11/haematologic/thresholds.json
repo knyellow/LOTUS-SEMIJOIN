@@ -1,0 +1,58 @@
+{
+  "scorer": {
+    "model": "FremyCompany/BioLORD-2023",
+    "revision": "167aab527b238a50ca65224e6319215d2ff4fc9f",
+    "max_seq_length": 128,
+    "normalize_embeddings": true,
+    "representation": "abstract_chunk_max",
+    "chunking": {
+      "version": 1,
+      "token_budget": 128,
+      "overlap": 0,
+      "tokenizers": {
+        "e5": {
+          "model": "intfloat/e5-base-v2",
+          "sha256": "bf2934a945959f568c972034f8b148a77f5b2e471a4596dea0a7dc503ee09436"
+        },
+        "biolord": {
+          "model": "FremyCompany/BioLORD-2023",
+          "sha256": "67e0897e97d15262f93759815652c4cbfdfbee2abefcc4731734f34261785833"
+        }
+      }
+    },
+    "document_prefix": "",
+    "label_prefix": ""
+  },
+  "reactions": [
+    "Neutropenia",
+    "Febrile neutropenia",
+    "Anaemia",
+    "Pancytopenia",
+    "Leukopenia",
+    "Thrombocytopenia",
+    "Haemolytic anaemia",
+    "Heparin-induced thrombocytopenia",
+    "Aplastic anaemia",
+    "Normocytic anaemia"
+  ],
+  "embedding_device": "cuda:0",
+  "validation_input_sha256": "18055c2fb311a5a5fd06343dfc4a3865cfea245862448bc3470e964406d3be95",
+  "policies": {
+    "conservative": {
+      "threshold": 0.08751446008682251,
+      "target_retention": 1.0,
+      "n_positive": 343,
+      "n_pruned": 67,
+      "n_positive_pruned": 0,
+      "observed_positive_retention": 1.0
+    },
+    "retain_95": {
+      "threshold": 0.14462816715240479,
+      "target_retention": 0.95,
+      "n_positive": 343,
+      "n_pruned": 334,
+      "n_positive_pruned": 17,
+      "observed_positive_retention": 0.9504373177842566
+    }
+  }
+}
