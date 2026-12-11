@@ -1,0 +1,34 @@
+{
+  "reaction_set": "haematologic",
+  "prompt": "paper",
+  "reactions": [
+    "Neutropenia",
+    "Febrile neutropenia",
+    "Anaemia",
+    "Pancytopenia",
+    "Leukopenia",
+    "Thrombocytopenia",
+    "Haemolytic anaemia",
+    "Heparin-induced thrombocytopenia",
+    "Aplastic anaemia",
+    "Normocytic anaemia"
+  ],
+  "runs": {
+    "join_full": {
+      "method": "join_full",
+      "model": "hosted_vllm/llama3.1-70b",
+      "n_articles": 250,
+      "n_reactions": 10,
+      "n_gold": 32,
+      "vs_labels": {
+        "precision": 0.2443,
+        "recall": 1.0,
+        "f1": 0.3926,
+        "n_pred": 131
+      },
+      "lm_calls": 2500,
+      "time_s": 7210.5,
+      "join_rows": 430
+    }
+  }
+}

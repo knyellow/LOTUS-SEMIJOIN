@@ -1,0 +1,593 @@
+{
+  "schema_version": 1,
+  "panel": "haematologic",
+  "execution_commit": "c8c811aa1ccdd12bc9aee9864680ebc186d1d841",
+  "comparison_snapshot": "LOTUS-SEMIJOIN_실험결과/2026-12-08/metrics.json",
+  "method": {
+    "client_warning_scan": "Decode source bytes as UTF-8 with optional BOM. Apply Python str.splitlines(), then count each exact case-sensitive literal per line. Ranges cover every source line including unmatched lines.",
+    "client_marker_literals": [
+      "defaulting to True",
+      "was truncated by the max_tokens limit"
+    ],
+    "client_progress": "One log record per completed 10-document chunk (experiment 1) or evaluated document (experiments 2–5). Sum the logged logical-pair counts. Pruned documents generate no such progress line.",
+    "client_excerpt": "A TSV pairs 1-based source line numbers with the exact decoded content of selected lines. Selection keeps complete chunk/document progress records, including public labels, and numeric/Boolean aggregate lines for lm_calls, n_articles, n_positive, n_pruned, n_selected and resumed. Newlines are normalized to LF. Other lines are omitted. The warning-scan ranges still cover every line.",
+    "server_release": "Count lines with release:, stop processing: n_tokens = <integer>, truncated = <integer>. Independently confirm that every truncated = <integer> occurrence is represented. Count flags other than zero. This is a server slot indicator. The client max_tokens warning has its own counter.",
+    "score_check": "Compare CPU and auxiliary score JSON fields in file order. Count JSON null cells and documents with any null. Compare both counts to the score command log. External seconds come from the wall timer, internal seconds from embedding_time_s.",
+    "scope": "The CSVs reproduce arithmetic from the published projections. Original bytes are needed to independently verify line classification, extraction completeness, original source hashes and runtime identity beyond the captured snapshots."
+  },
+  "live_runs": {
+    "1": {
+      "source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment1.log",
+      "lines": 201,
+      "defaulting_to_true": 0,
+      "output_token_limit": 0,
+      "progress_records": 25,
+      "logical_pair_evaluations": 2500,
+      "trace_prefix": "client/1",
+      "verbatim_excerpt": "client/1_log_excerpt.tsv",
+      "verbatim_source_lines": 27,
+      "resume": {
+        "direct_boolean_in_baseline_summary": null,
+        "evidence": "Progress CSV covers all 250 documents in this run."
+      },
+      "server_gpu_snapshot": {
+        "process_snapshot": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment1_gpu_processes.csv",
+        "pid_source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment1_server.pid",
+        "distinct_gpus_for_server_pid": 4
+      }
+    },
+    "2": {
+      "source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment2.log",
+      "lines": 2844,
+      "defaulting_to_true": 0,
+      "output_token_limit": 0,
+      "progress_records": 250,
+      "logical_pair_evaluations": 1663,
+      "trace_prefix": "client/2",
+      "verbatim_excerpt": "client/2_log_excerpt.tsv",
+      "verbatim_source_lines": 252,
+      "resume": {
+        "direct_boolean_in_baseline_summary": null,
+        "evidence": "Progress CSV covers all 250 documents in this run."
+      },
+      "server_gpu_snapshot": {
+        "process_snapshot": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment2_gpu_processes.csv",
+        "pid_source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment2_server.pid",
+        "distinct_gpus_for_server_pid": 4
+      }
+    },
+    "3": {
+      "source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment3.log",
+      "lines": 2680,
+      "defaulting_to_true": 0,
+      "output_token_limit": 0,
+      "progress_records": 250,
+      "logical_pair_evaluations": 1593,
+      "trace_prefix": "client/3",
+      "verbatim_excerpt": "client/3_log_excerpt.tsv",
+      "verbatim_source_lines": 256,
+      "resume": {
+        "summary": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment3/summary.json",
+        "resumed": false
+      },
+      "status": {
+        "source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment3_workflow/status.json",
+        "exit_code": 0
+      },
+      "server_gpu_snapshot": {
+        "process_snapshot": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment3_gpu_processes.csv",
+        "pid_source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment3_server.pid",
+        "distinct_gpus_for_server_pid": 4
+      }
+    },
+    "4": {
+      "source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment4.log",
+      "lines": 2858,
+      "defaulting_to_true": 0,
+      "output_token_limit": 0,
+      "progress_records": 250,
+      "logical_pair_evaluations": 1693,
+      "trace_prefix": "client/4",
+      "verbatim_excerpt": "client/4_log_excerpt.tsv",
+      "verbatim_source_lines": 256,
+      "resume": {
+        "summary": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment4/summary.json",
+        "resumed": false
+      },
+      "status": {
+        "source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment4_workflow/status.json",
+        "exit_code": 0
+      },
+      "server_gpu_snapshot": {
+        "process_snapshot": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment4_gpu_processes.csv",
+        "pid_source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment4_server.pid",
+        "distinct_gpus_for_server_pid": 4
+      }
+    },
+    "5": {
+      "source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment5_conservative.log",
+      "lines": 2788,
+      "defaulting_to_true": 0,
+      "output_token_limit": 0,
+      "progress_records": 246,
+      "logical_pair_evaluations": 1653,
+      "trace_prefix": "client/5",
+      "verbatim_excerpt": "client/5_log_excerpt.tsv",
+      "verbatim_source_lines": 252,
+      "resume": {
+        "summary": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment5_conservative/summary.json",
+        "resumed": false
+      },
+      "status": {
+        "source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment5_conservative_workflow/status.json",
+        "exit_code": 0
+      },
+      "server_gpu_snapshot": {
+        "process_snapshot": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment5_gpu_processes.csv",
+        "pid_source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment5_server.pid",
+        "distinct_gpus_for_server_pid": 4
+      }
+    }
+  },
+  "server_logs": {
+    "1": {
+      "source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment1_server.log",
+      "lines": 23673,
+      "release_events": 2500,
+      "truncated_nonzero": 0,
+      "trace": "server/1_releases.csv"
+    },
+    "2": {
+      "source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment2_server.log",
+      "lines": 14705,
+      "release_events": 1663,
+      "truncated_nonzero": 0,
+      "trace": "server/2_releases.csv"
+    },
+    "3": {
+      "source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment3_server.log",
+      "lines": 14104,
+      "release_events": 1593,
+      "truncated_nonzero": 0,
+      "trace": "server/3_releases.csv"
+    },
+    "4": {
+      "source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment4_server.log",
+      "lines": 14973,
+      "release_events": 1693,
+      "truncated_nonzero": 0,
+      "trace": "server/4_releases.csv"
+    },
+    "5": {
+      "source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment5_server.log",
+      "lines": 14645,
+      "release_events": 1653,
+      "truncated_nonzero": 0,
+      "trace": "server/5_releases.csv"
+    }
+  },
+  "score_checks": [
+    {
+      "stage": "test_3_v100",
+      "cpu_scores": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/test_e5.json",
+      "aux_scores": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic_gpu_aux.tar.gz!05_haematologic_gpu_aux/gpu_score_run_01/test_e5.json",
+      "cpu_device": "cpu",
+      "aux_device": "cuda:0",
+      "input_sha256": "99d513bb00a15beae699300cd3b010c10de521f6339a9ed7f4af22f19ce8ce47",
+      "chunks_sha256": "90aa22708f9a3ac0ec5c620265c3ef38df187cca22eaa161da1684eb04df3d87",
+      "matched_scorer_split_labels_qid_gold_and_chunk_counts": true,
+      "documents": 250,
+      "cpu_score_log": {
+        "source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/test_e5_score.log",
+        "values": 2500,
+        "null_scores": 0,
+        "affected_articles": 0
+      },
+      "aux_score_log": {
+        "source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic_gpu_aux.tar.gz!05_haematologic_gpu_aux/gpu_score_run_01/test_e5.log",
+        "values": 2500,
+        "null_scores": 0,
+        "affected_articles": 0
+      },
+      "cpu_external_timer": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/test_e5_score_wall_s.txt",
+      "cpu_external_s": 28.93,
+      "aux_external_timer": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic_gpu_aux.tar.gz!05_haematologic_gpu_aux/gpu_score_run_01/test_e5_wall_s.txt",
+      "aux_external_s": 19.38,
+      "cpu_internal_s": 21.0164832570008,
+      "aux_internal_s": 10.327084418000595
+    },
+    {
+      "stage": "validation_v100",
+      "cpu_scores": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/validation_biolord.json",
+      "aux_scores": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic_gpu_aux.tar.gz!05_haematologic_gpu_aux/gpu_score_run_01/validation_biolord.json",
+      "cpu_device": "cpu",
+      "aux_device": "cuda:0",
+      "input_sha256": "18055c2fb311a5a5fd06343dfc4a3865cfea245862448bc3470e964406d3be95",
+      "chunks_sha256": "044a4605a6e7f18611fa47b2805488ae22bce7743175924c663cc2ba7b33eeea",
+      "matched_scorer_split_labels_qid_gold_and_chunk_counts": true,
+      "documents": 2886,
+      "cpu_score_log": {
+        "source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/validation_biolord.log",
+        "values": 28860,
+        "null_scores": 0,
+        "affected_articles": 0
+      },
+      "aux_score_log": {
+        "source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic_gpu_aux.tar.gz!05_haematologic_gpu_aux/gpu_score_run_01/validation_biolord.log",
+        "values": 28860,
+        "null_scores": 0,
+        "affected_articles": 0
+      },
+      "cpu_external_timer": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/validation_biolord_wall_s.txt",
+      "cpu_external_s": 260.84,
+      "aux_external_timer": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic_gpu_aux.tar.gz!05_haematologic_gpu_aux/gpu_score_run_01/validation_biolord_wall_s.txt",
+      "aux_external_s": 72.0,
+      "cpu_internal_s": 252.70861507100017,
+      "aux_internal_s": 62.66755768499934
+    },
+    {
+      "stage": "test_4_v100",
+      "cpu_scores": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/test_biolord.json",
+      "aux_scores": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic_gpu_aux.tar.gz!05_haematologic_gpu_aux/gpu_score_run_01/test_biolord.json",
+      "cpu_device": "cpu",
+      "aux_device": "cuda:0",
+      "input_sha256": "99d513bb00a15beae699300cd3b010c10de521f6339a9ed7f4af22f19ce8ce47",
+      "chunks_sha256": "90aa22708f9a3ac0ec5c620265c3ef38df187cca22eaa161da1684eb04df3d87",
+      "matched_scorer_split_labels_qid_gold_and_chunk_counts": true,
+      "documents": 250,
+      "cpu_score_log": {
+        "source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/test_biolord_score.log",
+        "values": 2500,
+        "null_scores": 0,
+        "affected_articles": 0
+      },
+      "aux_score_log": {
+        "source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic_gpu_aux.tar.gz!05_haematologic_gpu_aux/gpu_score_run_01/test_biolord.log",
+        "values": 2500,
+        "null_scores": 0,
+        "affected_articles": 0
+      },
+      "cpu_external_timer": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/test_biolord_score_wall_s.txt",
+      "cpu_external_s": 28.19,
+      "aux_external_timer": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic_gpu_aux.tar.gz!05_haematologic_gpu_aux/gpu_score_run_01/test_biolord_wall_s.txt",
+      "aux_external_s": 19.59,
+      "cpu_internal_s": 20.277268403999187,
+      "aux_internal_s": 10.535634763999042
+    },
+    {
+      "stage": "test_5_v100",
+      "cpu_scores": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/test_biolord_exp5.json",
+      "aux_scores": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic_gpu_aux.tar.gz!05_haematologic_gpu_aux/gpu_score_run_01/test_biolord_exp5.json",
+      "cpu_device": "cpu",
+      "aux_device": "cuda:0",
+      "input_sha256": "99d513bb00a15beae699300cd3b010c10de521f6339a9ed7f4af22f19ce8ce47",
+      "chunks_sha256": "90aa22708f9a3ac0ec5c620265c3ef38df187cca22eaa161da1684eb04df3d87",
+      "matched_scorer_split_labels_qid_gold_and_chunk_counts": true,
+      "documents": 250,
+      "cpu_score_log": {
+        "source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/test_biolord_exp5_score.log",
+        "values": 2500,
+        "null_scores": 0,
+        "affected_articles": 0
+      },
+      "aux_score_log": {
+        "source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic_gpu_aux.tar.gz!05_haematologic_gpu_aux/gpu_score_run_01/test_biolord_exp5.log",
+        "values": 2500,
+        "null_scores": 0,
+        "affected_articles": 0
+      },
+      "cpu_external_timer": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/test_biolord_exp5_score_wall_s.txt",
+      "cpu_external_s": 31.18,
+      "aux_external_timer": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic_gpu_aux.tar.gz!05_haematologic_gpu_aux/gpu_score_run_01/test_biolord_exp5_wall_s.txt",
+      "aux_external_s": 19.57,
+      "cpu_internal_s": 23.23778602099992,
+      "aux_internal_s": 10.46056063800097
+    }
+  ],
+  "device": {
+    "main": {
+      "inventory": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/gpu_inventory.csv",
+      "decision_source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/00_setup_and_07_device_decision.tar.gz!07_embedding_device_check/decision.md",
+      "setup_commit_source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/00_setup_and_07_device_decision.tar.gz!07_embedding_device_check/execution_commit.txt",
+      "inventory_v100_count": 4,
+      "model": "Tesla V100-SXM2-16GB",
+      "embedding_device": "cpu"
+    },
+    "v100_aux": {
+      "before_snapshot": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic_gpu_aux.tar.gz!05_haematologic_gpu_aux/nvidia-smi_before.txt",
+      "reported_no_running_gpu_processes_before_scoring": true,
+      "inventory": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic_gpu_aux.tar.gz!05_haematologic_gpu_aux/gpu_score_run_01/gpu.csv",
+      "model": "Tesla V100-SXM2-16GB",
+      "scope": "score only"
+    }
+  },
+  "completion": {
+    "source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/completed_experiments.log",
+    "order": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "chain_source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/00_setup_and_07_device_decision.tar.gz!00_setup/chain.log",
+    "chain_events": [
+      {
+        "utc": "2026-12-08T10:51:47Z",
+        "phase": "suite",
+        "exit_code": 0
+      },
+      {
+        "utc": "2026-12-08T10:54:22Z",
+        "phase": "gpu_aux",
+        "exit_code": 0
+      }
+    ]
+  },
+  "suite_preparation_inputs": {
+    "source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/inputs.jsonl",
+    "splits": [
+      {
+        "split": "test",
+        "n_articles": 250,
+        "n_positive": 32,
+        "input_sha256": "99d513bb00a15beae699300cd3b010c10de521f6339a9ed7f4af22f19ce8ce47"
+      },
+      {
+        "split": "validation",
+        "n_articles": 2886,
+        "n_positive": 343,
+        "input_sha256": "18055c2fb311a5a5fd06343dfc4a3865cfea245862448bc3470e964406d3be95"
+      }
+    ]
+  },
+  "baseline_input_limit": "Suite preparation hashes are available for both splits. Baseline summary files contain no per-experiment input hash.",
+  "sources": {
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/metrics.json": {
+      "bytes": 64815,
+      "sha256": "0ae3fc7ee7a0be7bb61252d93fd5f14197d754c5aeee8be715f0490607452157"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/code_commit.txt": {
+      "bytes": 41,
+      "sha256": "1cb36974c8ff79ca06fbbf6a7e2d65854d5165466939aad748de58845466a778"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/inputs.jsonl": {
+      "bytes": 646,
+      "sha256": "fe6fde8281caf251e6253e9e92b4d5b7dfb366013536c16ae092da6d4679c57f"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/completed_experiments.log": {
+      "bytes": 110,
+      "sha256": "bd4f58faab0d9b2af7b9922d5186132428c6a2c46a72af9b37aca9a67e38daef"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/00_setup_and_07_device_decision.tar.gz!00_setup/chain.log": {
+      "bytes": 992,
+      "sha256": "cbccb6a6b8a13990b2986b18d1398b063c483b705858af89bea718754c8ba9e6"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment1.log": {
+      "bytes": 13937,
+      "sha256": "514a4b4446e22e2db73af498aa0e6c1fb112015bb6152699f7b95a8146b9ca66"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment1_server.log": {
+      "bytes": 2822250,
+      "sha256": "67eaabdaf1621f03203aa4850d0be498791a476a1773dfbffcb8c3626fee8295"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment1_gpu_processes.csv": {
+      "bytes": 216,
+      "sha256": "c6bb880eea65d57225fc496157b9f8b22f58eb3266d24239b204c6dbdf6bd8db"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment1_server.pid": {
+      "bytes": 5,
+      "sha256": "8c322ff0cdb521a11f7d7130e5f0aec5d93d9e12799ee3cb93a1898da9cfb916"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment2.log": {
+      "bytes": 276414,
+      "sha256": "71465321f05c16787efc8b558536b0dc3a0ed61b747eb557b67f874f5de93591"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment2_server.log": {
+      "bytes": 1741384,
+      "sha256": "17ba93385c661bec38b8d193f223bd1ff8ef4672e15d753efc895669ab8fb255"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment2_gpu_processes.csv": {
+      "bytes": 216,
+      "sha256": "f1e451854ceb85d41f86dcaa5a4558eb47a082a7f777d4c6afce98b030fe6cfa"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment2_server.pid": {
+      "bytes": 5,
+      "sha256": "5f78c3d8a6f5e3a3c3e266aec73c8149ea7e222322c02202fbecb879162062f7"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment3.log": {
+      "bytes": 260190,
+      "sha256": "f6202298081d2cb946cd3252b60ebfbe895d20f5531c2b1dc63760a95a07652f"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment3/summary.json": {
+      "bytes": 666,
+      "sha256": "d7e31e3e002a28aca1cb26aa2001ee5b36829340ff46862c49bb14c3fbd8bfeb"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment3_workflow/status.json": {
+      "bytes": 51,
+      "sha256": "2a2e9c062c7da727a2f8a5cde08e2a888f4f8998d58e1267564d3640e25cd7fc"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment3_server.log": {
+      "bytes": 1670503,
+      "sha256": "5c9807008fb7f485f96b89e4716a4c1c1bafd8a0b84c069f3acbffc28b56d1b3"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment3_gpu_processes.csv": {
+      "bytes": 220,
+      "sha256": "a601ba6bad58cecb9d0d8e5b61998f168d449a45e2e7337069ad8e5ffdf3a8b3"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment3_server.pid": {
+      "bytes": 6,
+      "sha256": "96d594f00ba32299f5fba0e1e20a1b430b7f34add2dfc78354c6c023f616b3bd"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment4.log": {
+      "bytes": 278231,
+      "sha256": "282b38f0871830dc7a5f1cc75a530ebc21f09fa232aea9c97440c5009ea32fb9"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment4/summary.json": {
+      "bytes": 668,
+      "sha256": "50ba21d5a9a8b1c745a4333d458c5f8f156f1b60c03295d5c52eae116480a5bd"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment4_workflow/status.json": {
+      "bytes": 51,
+      "sha256": "1df432fb8e96c18190ad4b1dcbab6b0c109ce43431c734f16cdf09684abd1c25"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment4_server.log": {
+      "bytes": 1774009,
+      "sha256": "9728aab2c991f25ab94749f0de9c34fafc2451179a41c077a40632674bad4427"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment4_gpu_processes.csv": {
+      "bytes": 220,
+      "sha256": "8fdf37c67f9eb9dae6e5f009096f4cd2b6e43fcdbd4e273255dde9fa0296812f"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment4_server.pid": {
+      "bytes": 6,
+      "sha256": "c25497fc1626191e921fe94cabbf6499c23bf20d14a649c91a4a976363758843"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment5_conservative.log": {
+      "bytes": 271300,
+      "sha256": "594a779773aad774310f636efec3241a4b764f0d83f730a5bf8568c8c835c00c"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment5_conservative/summary.json": {
+      "bytes": 680,
+      "sha256": "6202f3dbc0a917a73c42a957ddc10c3c21d266515804d61e2d8bc6ce0163afc7"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment5_conservative_workflow/status.json": {
+      "bytes": 51,
+      "sha256": "574cf34af1add6cb475c2567ed39c985d1227dff0d1bcd7f990fac14049b2645"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment5_server.log": {
+      "bytes": 1737394,
+      "sha256": "77ce11ba06a76344fdef6aa481006f3a1fc775eef0c11116b4292a10740b46c7"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment5_gpu_processes.csv": {
+      "bytes": 220,
+      "sha256": "6f474e630af978ca851d8d72060ee75b29fb05238dcc79b7c5105ec67ea7590a"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/experiment5_server.pid": {
+      "bytes": 6,
+      "sha256": "4967f227641a7c2bc0c3d6abd469b8c530c5a31b934fb8d22f2aab12a69b5d80"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/gpu_inventory.csv": {
+      "bytes": 252,
+      "sha256": "cfce3da52cd33157a9c8bfd8f073e75292585e4f49314edebf7e4c47a8b5c1ce"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/00_setup_and_07_device_decision.tar.gz!07_embedding_device_check/decision.md": {
+      "bytes": 1180,
+      "sha256": "451d9df14510d9c2c52f64d1568f6e97a5a30b246b39d844b9cc1650fe8b4817"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/00_setup_and_07_device_decision.tar.gz!07_embedding_device_check/execution_commit.txt": {
+      "bytes": 88,
+      "sha256": "31e572a070c1b4626c1bd2893a91f9891028f65e0bd1e0423f140a866aa9bf2f"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic_gpu_aux.tar.gz!05_haematologic_gpu_aux/nvidia-smi_before.txt": {
+      "bytes": 2793,
+      "sha256": "ea22a25ac69d5958c22dea42e0d8ad61d92c5b53ba0074c70106c34de044e1ae"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic_gpu_aux.tar.gz!05_haematologic_gpu_aux/gpu_score_run_01/gpu.csv": {
+      "bytes": 163,
+      "sha256": "0104d3c6a6fb50794059980924d2135db1b7aa701422b5b103c372a9089ed49c"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic_gpu_aux.tar.gz!05_haematologic_gpu_aux/gpu_score_run_01/test_e5.json": {
+      "bytes": 97480,
+      "sha256": "891725ae68bf014762474da5f8c0cece21b71e0f128f3868fa05845891132e72"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic_gpu_aux.tar.gz!05_haematologic_gpu_aux/gpu_score_run_01/test_e5.log": {
+      "bytes": 1840,
+      "sha256": "1df9552f1da571b3c3e601525855ec91e78516fa1a10774b3b99dead1989b3ba"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic_gpu_aux.tar.gz!05_haematologic_gpu_aux/gpu_score_run_01/test_e5_wall_s.txt": {
+      "bytes": 6,
+      "sha256": "02548322d03015123416dd232f92cc043f9602ae74ff65ad07a9fc6e405277f2"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/test_e5.json": {
+      "bytes": 97532,
+      "sha256": "b944af7def125c13f4d9724a632a94afc1f50d5b28be5f16a1babad5aafede11"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/test_e5_score_wall_s.txt": {
+      "bytes": 6,
+      "sha256": "ac20460368303f458e8d604d8b2d3076811ee0e5f0de37c1a0bb8e24a4550498"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/test_e5_score.log": {
+      "bytes": 1908,
+      "sha256": "45ff80157cb46953c51875f93741cd858e49eaa3e138ea8ea57c3c1ff859e6df"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic_gpu_aux.tar.gz!05_haematologic_gpu_aux/gpu_score_run_01/validation_biolord.json": {
+      "bytes": 1149690,
+      "sha256": "bf9efd1fcc8560f7e9eb8b81e531ad51ffb08d15abe83aa213858eb879f20ed8"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic_gpu_aux.tar.gz!05_haematologic_gpu_aux/gpu_score_run_01/validation_biolord.log": {
+      "bytes": 8820,
+      "sha256": "77a944921ab4f060706c6ceff3b7215f9bb56ae8b766b40d5d28351e3e9a3663"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic_gpu_aux.tar.gz!05_haematologic_gpu_aux/gpu_score_run_01/validation_biolord_wall_s.txt": {
+      "bytes": 6,
+      "sha256": "d693996b2e85361aa6aa514e019cc8a080acfb0c9d12eb2375bbd9996b503ef7"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/validation_biolord.json": {
+      "bytes": 1149746,
+      "sha256": "770cc00901563ebfa85778c9e23e20d9d06c97df378aa1028ccd53d2506f62a2"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/validation_biolord_wall_s.txt": {
+      "bytes": 7,
+      "sha256": "7dbd36b4294b3e0dcb0ec735d26ff00f43ce0654bf815475af43b111901ec5fb"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/validation_biolord.log": {
+      "bytes": 8824,
+      "sha256": "edf95f555107850dcc646006d70820d4c0b9a151369721b41a637398b84b117e"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic_gpu_aux.tar.gz!05_haematologic_gpu_aux/gpu_score_run_01/test_biolord.json": {
+      "bytes": 100468,
+      "sha256": "63a41904dd73a3510b820c1793e03010a2f8b47ae7157fd7b1fff3a96925b9ce"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic_gpu_aux.tar.gz!05_haematologic_gpu_aux/gpu_score_run_01/test_biolord.log": {
+      "bytes": 1846,
+      "sha256": "8b5d82d4041d231307074fc5df28c82e0837625a68299b8d637edf811aa18ef8"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic_gpu_aux.tar.gz!05_haematologic_gpu_aux/gpu_score_run_01/test_biolord_wall_s.txt": {
+      "bytes": 6,
+      "sha256": "36ddeff6cafe6881f2db9f2fca931311b3e7a1dfc95e868e72efa95d1f16f897"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/test_biolord.json": {
+      "bytes": 100469,
+      "sha256": "2358871676aca84ce67cbc52f695c361ca74caad5426642f6fa6c3afa9826e6c"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/test_biolord_score_wall_s.txt": {
+      "bytes": 6,
+      "sha256": "0939474103bf3f9e9a266a8a8d69b9bdcaa9e498a310a3e0a5db8fbec50bcb64"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/test_biolord_score.log": {
+      "bytes": 1848,
+      "sha256": "071281929eee7c62f36c328f6ae531ef3e44c2fbddd814b885ea42b53dee41de"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic_gpu_aux.tar.gz!05_haematologic_gpu_aux/gpu_score_run_01/test_biolord_exp5.json": {
+      "bytes": 100467,
+      "sha256": "7ac0dedc1d8784131f723fb6f38497bd61c53359b57b66812d420f7c483b6ef4"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic_gpu_aux.tar.gz!05_haematologic_gpu_aux/gpu_score_run_01/test_biolord_exp5.log": {
+      "bytes": 1846,
+      "sha256": "7ab26f5495d90d73cd1f5c5a836d5bcd0bc072d607b5bd8d25f8a5f665e0506b"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic_gpu_aux.tar.gz!05_haematologic_gpu_aux/gpu_score_run_01/test_biolord_exp5_wall_s.txt": {
+      "bytes": 6,
+      "sha256": "3c829c8ebca6dc49888f64809fb5d529923e6c6a44a085e2fe7a893ac6c90366"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/test_biolord_exp5.json": {
+      "bytes": 100468,
+      "sha256": "afb362b9bde2e9a533b32e2e0ce6b688c626fdc5796089c2224b57034ca6286d"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/test_biolord_exp5_score_wall_s.txt": {
+      "bytes": 6,
+      "sha256": "744445ac711640380a2761b5ad20466bdffa13a06adf8be920a39c145737bed3"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz!05_haematologic/haematologic_run_01/test_biolord_exp5_score.log": {
+      "bytes": 1848,
+      "sha256": "80cfe8278bd4c517b71e09cba70d375734a261a286775a1856c1c45c7e2b520b"
+    }
+  },
+  "source_archives_sha256": {
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic.tar.gz": "e2a631bf7bf474a7fd5d20b81834d5b0d346a56ee010bbf7bac28d803f4b1427",
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/00_setup_and_07_device_decision.tar.gz": "df8e7a88beb01ff247cdfd4edb63abcd90bfa453768b16353dfdee00977a102f",
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/05_haematologic_gpu_aux.tar.gz": "b5e786209097348be1ed9f072349f6cac2feb45380daca04fe14ce17d4397be1"
+  },
+  "diagnostic_traces_zip_sha256": "dc0b5eed375584b8831305cf36660a0d2706ac98b377971517fb3b0a91cf4de2"
+}
