@@ -1,6 +1,6 @@
 # BioDEX 혈액 패널 실험 1~5 실행
 
-세 벤치마크 전체의 실행은 [통합 서버 AI 요청](../SERVER_AI_ALL_BENCHMARKS.ko.md)에서 시작합니다. PR #9 HEAD를 한 번 고정하고 간 → 혈액 → Stack Overflow를 순서대로 실행합니다. 각 묶음의 실측·집계와 GPU 노드 밖 백업을 검증한 뒤 다음 묶음으로 넘어갑니다. 아래는 이 패널의 세부 절차입니다. 통합 실행의 백업은 RUN_ROOT 전체를 대상으로 하며, 패널이 끝나도 감시를 유지하고 최종 종합표·보고서까지 검증한 뒤 종료합니다.
+세 벤치마크 전체의 실행은 [통합 서버 AI 요청](../SERVER_AI_ALL_BENCHMARKS.ko.md)에서 시작합니다. 병합된 main의 SHA를 한 번 고정하고 간 → 혈액 → Stack Overflow를 순서대로 실행합니다. 각 묶음의 실측·집계와 GPU 노드 밖 백업을 검증한 뒤 다음 묶음으로 넘어갑니다. 아래는 이 패널의 세부 절차입니다. 통합 실행의 백업은 RUN_ROOT 전체를 대상으로 하며, 패널이 끝나도 감시를 유지하고 최종 종합표·보고서까지 검증한 뒤 종료합니다.
 
 간 패널 실측과 같은 논문·질문·모델을 사용하고, 대상 라벨만 BioDEX 혈액 관련 반응 10개로 바꿉니다. 실행 순서는 **1→2→3→4→5(100%)→5(95%), 총 6회 실측**입니다. 각 실측 전에 같은 설정으로 새 70B 프로세스를 띄우고, 해당 실측이 끝나면 종료합니다.
 
@@ -145,13 +145,13 @@ GPU UUID·장치 로그·네 점수 JSON·타이머·보정 파일·비교 결�
 # 수신 서버에서 실행. 원본·목적지는 해당 실행 전용 폴더의 절대경로로 지정합니다.
 : "${GPU_HOST:?GPU 노드 SSH 접속 이름}" "${RUN_DIR:?GPU 노드 결과 폴더}" "${RECEIVE_DIR:?수신 서버 백업 폴더}"
 mkdir -p -- "$RECEIVE_DIR"
-rsync -a -s -- "$GPU_HOST:$RUN_DIR/" "$RECEIVE_DIR/"
+rsync -a -s --no-owner --no-group -- "$GPU_HOST:$RUN_DIR/" "$RECEIVE_DIR/"
 ```
 
 원본 쓰기가 끝나면 아래 **모의 비교**를 실행합니다. 원본의 파일 내용이 다르거나 수신 쪽에만 임시 파일이 남아 있으면 목록에 나타납니다. 종료 코드가 0이고 목록이 비어 있어야 최종 사본으로 사용합니다. 차이가 남으면 새 빈 수신 폴더에 전체를 복사하고 다시 대조합니다.
 
 ```bash
-rsync -acis --dry-run --delete -- "$GPU_HOST:$RUN_DIR/" "$RECEIVE_DIR/"
+rsync -acis --no-owner --no-group --dry-run --delete -- "$GPU_HOST:$RUN_DIR/" "$RECEIVE_DIR/"
 ```
 
 전체 GPU 할당과 임베딩 UUID는 `embedding-choice.json`, 70B 마스크는 `server_cuda_visibility.txt`, 구간별 70B 프로세스 기록은 `*_llm_gpu_processes.csv`에 남습니다. GPU 오류로 중단되면 이 파일과 실패 로그·부분 결과를 집계 전에 복사하고 체크섬을 확인합니다.

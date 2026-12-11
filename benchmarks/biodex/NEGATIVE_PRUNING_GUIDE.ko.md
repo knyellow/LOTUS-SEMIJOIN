@@ -2,7 +2,7 @@
 
 이 문서는 **어떤 코드를 바꿨고 왜 그렇게 구현했는지** 설명합니다. 서버에서 실험을 실행하려면 [실행 가이드](NEGATIVE_PRUNING_RUNBOOK.ko.md)를, 기존 1·2번 수치의 근거를 확인하려면 [과거 70B 결과](HISTORICAL_70B_RESULTS.ko.md)를 읽으세요.
 
-세 벤치마크 전체를 맡길 때는 [서버 AI 통합 실행 요청](../SERVER_AI_ALL_BENCHMARKS.ko.md)을 전달합니다. PR #9 커밋 고정부터 간 → 혈액 → Stack Overflow 실측·분석·백업까지 진행합니다. 간 패널만 맡길 때는 [패널 실행 요청](SERVER_AI_EXPERIMENT_PROMPT.ko.md)을 사용합니다.
+세 벤치마크 전체를 맡길 때는 [서버 AI 통합 실행 요청](../SERVER_AI_ALL_BENCHMARKS.ko.md)을 전달합니다. main 커밋 고정부터 간 → 혈액 → Stack Overflow 실측·분석·백업까지 진행합니다. 간 패널만 맡길 때는 [패널 실행 요청](SERVER_AI_EXPERIMENT_PROMPT.ko.md)을 사용합니다.
 
 ## 1. 해결하려는 문제
 

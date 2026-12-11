@@ -156,7 +156,7 @@ For more, you can checkout the official [docs](https://lotus-ai.readthedocs.io/e
 
 | 읽을 문서 | 확인할 내용 |
 |---|---|
-| [서버 AI 통합 실행 요청](benchmarks/SERVER_AI_ALL_BENCHMARKS.ko.md) | PR #9 커밋 고정·세 벤치마크 순차 실행·GPU 필수·결과 검증·10분 주기 백업 |
+| [서버 AI 통합 실행 요청](benchmarks/SERVER_AI_ALL_BENCHMARKS.ko.md) | main 커밋 고정·세 벤치마크 순차 실행·GPU 필수·결과 검증·10분 주기 백업 |
 | [실험 개요](benchmarks/biodex/README.md) | 다섯 실험과 측정 범위 |
 | [서버 실행 절차](benchmarks/biodex/NEGATIVE_PRUNING_RUNBOOK.ko.md) | 준비·실행·집계·시간 확인·중단 시 처리 |
 | [코드와 설계 설명](benchmarks/biodex/NEGATIVE_PRUNING_GUIDE.ko.md) | 구현 흐름, 선택 이유, 지표 해석 |
