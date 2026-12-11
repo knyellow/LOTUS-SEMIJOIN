@@ -1,0 +1,625 @@
+{
+  "suite": "liver",
+  "commit": "fdff8ba5231e0e640dba745225f6f50ba1991ad3",
+  "started_utc": "2026-12-11T04:20:17Z",
+  "ended_utc": "2026-12-11T09:07:33Z",
+  "elapsed_s": 17236.0,
+  "test": 250,
+  "positive": 10,
+  "validation": 2886,
+  "val_positive": 136,
+  "labels": [
+    "Drug-induced liver injury",
+    "Hepatic function abnormal",
+    "Hepatotoxicity",
+    "Liver injury",
+    "Hepatic failure",
+    "Hepatic enzyme increased",
+    "Acute hepatic failure",
+    "Hepatitis",
+    "Immune-mediated hepatitis",
+    "Hepatic necrosis"
+  ],
+  "thresholds": {
+    "conservative": {
+      "threshold": 0.10748269408941269,
+      "target_retention": 1.0,
+      "n_positive": 136,
+      "n_pruned": 65,
+      "n_positive_pruned": 0,
+      "observed_positive_retention": 1.0
+    },
+    "retain_95": {
+      "threshold": 0.1763322353363037,
+      "target_retention": 0.95,
+      "n_positive": 136,
+      "n_pruned": 392,
+      "n_positive_pruned": 6,
+      "observed_positive_retention": 0.9558823529411765
+    }
+  },
+  "prep_s": 73.98,
+  "prep_timer": "experiment5_conservative_workflow/preparation_wall_s.txt",
+  "validation_score_s": 66.56,
+  "calibration_s": 0.18,
+  "data_sha256": "99d513bb00a15beae699300cd3b010c10de521f6339a9ed7f4af22f19ce8ce47",
+  "scores_device": "cuda:0",
+  "embedding_files": 5,
+  "fresh_servers": 6,
+  "model_sha256": "f775c87029be95fb41df9e2882e6e938b73121c30ffc235ac6b6b880add49aa5",
+  "rows": {
+    "1": {
+      "key": "1",
+      "mode": "live",
+      "source": "experiment1/llama3.1-70b/n=250/summary_full.json",
+      "calls": 2500,
+      "actual_calls": 2500,
+      "test_s": 7235.02,
+      "timer": "experiment1_total_wall_s.txt",
+      "score_file": null,
+      "score_wall_s": null,
+      "inner_embedding_s": null,
+      "llm_stage_s": null,
+      "prompt_eval_tokens": 3663857,
+      "generated_tokens": 10000,
+      "completed": 2500,
+      "quality": {
+        "precision": 0.0952,
+        "recall": 0.8,
+        "f1": 0.1702,
+        "n_pred": 84,
+        "tp": 8,
+        "fp": 76,
+        "fn": 2
+      },
+      "vs_full": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "n_pred": 84,
+        "tp": 84,
+        "fp": 0,
+        "fn": 0
+      },
+      "topk": {
+        "5": {
+          "rank_precision": 0.3833,
+          "precision": 0.1,
+          "recall": 0.3833,
+          "f1": 0.1536
+        },
+        "10": {
+          "rank_precision": 0.7,
+          "precision": 0.1,
+          "recall": 0.7,
+          "f1": 0.1704
+        },
+        "20": {
+          "rank_precision": 0.7,
+          "precision": 0.05,
+          "recall": 0.7,
+          "f1": 0.0919
+        }
+      },
+      "threshold": null,
+      "pruned": 0,
+      "positive_pruned": 0,
+      "positive_retention": 1.0,
+      "correct_label_docs": 7,
+      "first_true": null
+    },
+    "2": {
+      "key": "2",
+      "mode": "live",
+      "source": "experiment2/llama3.1-70b/n=250/summary_early.json",
+      "calls": 1855,
+      "actual_calls": 1855,
+      "test_s": 1934.82,
+      "timer": "experiment2_total_wall_s.txt",
+      "score_file": null,
+      "score_wall_s": null,
+      "inner_embedding_s": null,
+      "llm_stage_s": null,
+      "prompt_eval_tokens": 597829,
+      "generated_tokens": 7420,
+      "completed": 1855,
+      "quality": {
+        "precision": 0.0964,
+        "recall": 0.8,
+        "f1": 0.172,
+        "n_pred": 83,
+        "tp": 8,
+        "fp": 75,
+        "fn": 2
+      },
+      "vs_full": {
+        "precision": 1.0,
+        "recall": 0.9881,
+        "f1": 0.994,
+        "n_pred": 83,
+        "tp": 83,
+        "fp": 0,
+        "fn": 1
+      },
+      "topk": {
+        "5": {
+          "rank_precision": 0.0833,
+          "precision": 0.04,
+          "recall": 0.0833,
+          "f1": 0.0536
+        },
+        "10": {
+          "rank_precision": 0.0833,
+          "precision": 0.02,
+          "recall": 0.0833,
+          "f1": 0.0321
+        },
+        "20": {
+          "rank_precision": 0.0833,
+          "precision": 0.01,
+          "recall": 0.0833,
+          "f1": 0.0178
+        }
+      },
+      "threshold": null,
+      "pruned": 0,
+      "positive_pruned": 0,
+      "positive_retention": 1.0,
+      "correct_label_docs": 2,
+      "first_true": 2.2289156626506026
+    },
+    "3": {
+      "key": "3",
+      "mode": "live",
+      "source": "experiment3",
+      "calls": 1949,
+      "actual_calls": 1949,
+      "test_s": 2018.86,
+      "timer": "experiment3_workflow/total_wall_s.txt",
+      "score_file": "test_e5.json",
+      "score_wall_s": 13.64,
+      "inner_embedding_s": 5.733709970998461,
+      "llm_stage_s": 1998.15,
+      "prompt_eval_tokens": 604309,
+      "generated_tokens": 7796,
+      "completed": 1949,
+      "quality": {
+        "precision": 0.0952,
+        "recall": 0.8,
+        "f1": 0.1702,
+        "n_pred": 84,
+        "tp": 8,
+        "fp": 76,
+        "fn": 2
+      },
+      "vs_full": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "n_pred": 84,
+        "tp": 84,
+        "fp": 0,
+        "fn": 0
+      },
+      "topk": {
+        "5": {
+          "rank_precision": 0.0833,
+          "precision": 0.04,
+          "recall": 0.0833,
+          "f1": 0.0536
+        },
+        "10": {
+          "rank_precision": 0.0833,
+          "precision": 0.02,
+          "recall": 0.0833,
+          "f1": 0.0321
+        },
+        "20": {
+          "rank_precision": 0.0833,
+          "precision": 0.01,
+          "recall": 0.0833,
+          "f1": 0.0178
+        }
+      },
+      "threshold": null,
+      "pruned": 0,
+      "positive_pruned": 0,
+      "positive_retention": 1.0,
+      "correct_label_docs": 2,
+      "first_true": 3.4404761904761907
+    },
+    "4": {
+      "key": "4",
+      "mode": "live",
+      "source": "experiment4",
+      "calls": 1960,
+      "actual_calls": 1960,
+      "test_s": 1979.0,
+      "timer": "experiment4_workflow/total_wall_s.txt",
+      "score_file": "test_biolord.json",
+      "score_wall_s": 13.83,
+      "inner_embedding_s": 5.857498810999459,
+      "llm_stage_s": 1958.04,
+      "prompt_eval_tokens": 604998,
+      "generated_tokens": 7840,
+      "completed": 1960,
+      "quality": {
+        "precision": 0.0964,
+        "recall": 0.8,
+        "f1": 0.172,
+        "n_pred": 83,
+        "tp": 8,
+        "fp": 75,
+        "fn": 2
+      },
+      "vs_full": {
+        "precision": 1.0,
+        "recall": 0.9881,
+        "f1": 0.994,
+        "n_pred": 83,
+        "tp": 83,
+        "fp": 0,
+        "fn": 1
+      },
+      "topk": {
+        "5": {
+          "rank_precision": 0.1833,
+          "precision": 0.06,
+          "recall": 0.1833,
+          "f1": 0.0869
+        },
+        "10": {
+          "rank_precision": 0.1833,
+          "precision": 0.03,
+          "recall": 0.1833,
+          "f1": 0.0502
+        },
+        "20": {
+          "rank_precision": 0.1833,
+          "precision": 0.015,
+          "recall": 0.1833,
+          "f1": 0.0273
+        }
+      },
+      "threshold": null,
+      "pruned": 0,
+      "positive_pruned": 0,
+      "positive_retention": 1.0,
+      "correct_label_docs": 3,
+      "first_true": 3.4939759036144578
+    },
+    "5-100": {
+      "key": "5-100",
+      "mode": "live",
+      "source": "experiment5_conservative",
+      "calls": 1868,
+      "actual_calls": 1868,
+      "test_s": 1950.63,
+      "timer": "experiment5_conservative_workflow/test_wall_s.txt",
+      "score_file": "test_biolord_exp5.json",
+      "score_wall_s": 13.67,
+      "inner_embedding_s": 5.781681219001257,
+      "llm_stage_s": 1929.86,
+      "prompt_eval_tokens": 582599,
+      "generated_tokens": 7472,
+      "completed": 1868,
+      "quality": {
+        "precision": 0.0976,
+        "recall": 0.8,
+        "f1": 0.1739,
+        "n_pred": 82,
+        "tp": 8,
+        "fp": 74,
+        "fn": 2
+      },
+      "vs_full": {
+        "precision": 1.0,
+        "recall": 0.9762,
+        "f1": 0.988,
+        "n_pred": 82,
+        "tp": 82,
+        "fp": 0,
+        "fn": 2
+      },
+      "topk": {
+        "5": {
+          "rank_precision": 0.1833,
+          "precision": 0.06,
+          "recall": 0.1833,
+          "f1": 0.0869
+        },
+        "10": {
+          "rank_precision": 0.1833,
+          "precision": 0.03,
+          "recall": 0.1833,
+          "f1": 0.0502
+        },
+        "20": {
+          "rank_precision": 0.1833,
+          "precision": 0.015,
+          "recall": 0.1833,
+          "f1": 0.0273
+        }
+      },
+      "threshold": 0.10748269408941269,
+      "pruned": 9,
+      "positive_pruned": 0,
+      "positive_retention": 1.0,
+      "correct_label_docs": 3,
+      "first_true": 3.3902439024390243,
+      "base": "4",
+      "lost_gold": [],
+      "new_gold": [],
+      "pruned_gold_ids": []
+    },
+    "5-95": {
+      "key": "5-95",
+      "mode": "live",
+      "source": "experiment5_retain_95",
+      "calls": 1629,
+      "actual_calls": 1629,
+      "test_s": 1702.05,
+      "timer": "experiment5_retain_95_workflow/test_wall_s.txt",
+      "score_file": "test_biolord_exp5_retain_95.json",
+      "score_wall_s": 13.66,
+      "inner_embedding_s": 5.778852723000455,
+      "llm_stage_s": 1681.3,
+      "prompt_eval_tokens": 518244,
+      "generated_tokens": 6516,
+      "completed": 1629,
+      "quality": {
+        "precision": 0.1039,
+        "recall": 0.8,
+        "f1": 0.1839,
+        "n_pred": 77,
+        "tp": 8,
+        "fp": 69,
+        "fn": 2
+      },
+      "vs_full": {
+        "precision": 1.0,
+        "recall": 0.9167,
+        "f1": 0.9565,
+        "n_pred": 77,
+        "tp": 77,
+        "fp": 0,
+        "fn": 7
+      },
+      "topk": {
+        "5": {
+          "rank_precision": 0.1833,
+          "precision": 0.06,
+          "recall": 0.1833,
+          "f1": 0.0869
+        },
+        "10": {
+          "rank_precision": 0.1833,
+          "precision": 0.03,
+          "recall": 0.1833,
+          "f1": 0.0502
+        },
+        "20": {
+          "rank_precision": 0.1833,
+          "precision": 0.015,
+          "recall": 0.1833,
+          "f1": 0.0273
+        }
+      },
+      "threshold": 0.1763322353363037,
+      "pruned": 36,
+      "positive_pruned": 0,
+      "positive_retention": 1.0,
+      "correct_label_docs": 3,
+      "first_true": 3.3636363636363638,
+      "base": "4",
+      "lost_gold": [],
+      "new_gold": [],
+      "pruned_gold_ids": []
+    },
+    "R5-100": {
+      "key": "R5-100",
+      "mode": "replay",
+      "source": "experiment5_conservative_replay.json",
+      "calls": 1876,
+      "actual_calls": 0,
+      "test_s": null,
+      "timer": null,
+      "score_file": null,
+      "score_wall_s": null,
+      "inner_embedding_s": null,
+      "llm_stage_s": null,
+      "prompt_eval_tokens": null,
+      "generated_tokens": null,
+      "completed": null,
+      "quality": {
+        "precision": 0.0988,
+        "recall": 0.8,
+        "f1": 0.1758,
+        "n_pred": 81,
+        "tp": 8,
+        "fp": 73,
+        "fn": 2
+      },
+      "vs_full": {
+        "precision": 1.0,
+        "recall": 0.9643,
+        "f1": 0.9818,
+        "n_pred": 81,
+        "tp": 81,
+        "fp": 0,
+        "fn": 3
+      },
+      "topk": {
+        "5": {
+          "rank_precision": 0.1833,
+          "precision": 0.06,
+          "recall": 0.1833,
+          "f1": 0.0869
+        },
+        "10": {
+          "rank_precision": 0.1833,
+          "precision": 0.03,
+          "recall": 0.1833,
+          "f1": 0.0502
+        },
+        "20": {
+          "rank_precision": 0.1833,
+          "precision": 0.015,
+          "recall": 0.1833,
+          "f1": 0.0273
+        }
+      },
+      "threshold": 0.10748269408941269,
+      "pruned": 9,
+      "positive_pruned": 0,
+      "positive_retention": 1.0,
+      "correct_label_docs": 3,
+      "first_true": 3.4074074074074074,
+      "base": "4",
+      "lost_gold": [],
+      "new_gold": [],
+      "pruned_gold_ids": [],
+      "live_minus_replay": {
+        "217": -8
+      }
+    },
+    "R5-95": {
+      "key": "R5-95",
+      "mode": "replay",
+      "source": "experiment5_retain_95_replay.json",
+      "calls": 1629,
+      "actual_calls": 0,
+      "test_s": null,
+      "timer": null,
+      "score_file": null,
+      "score_wall_s": null,
+      "inner_embedding_s": null,
+      "llm_stage_s": null,
+      "prompt_eval_tokens": null,
+      "generated_tokens": null,
+      "completed": null,
+      "quality": {
+        "precision": 0.1039,
+        "recall": 0.8,
+        "f1": 0.1839,
+        "n_pred": 77,
+        "tp": 8,
+        "fp": 69,
+        "fn": 2
+      },
+      "vs_full": {
+        "precision": 1.0,
+        "recall": 0.9167,
+        "f1": 0.9565,
+        "n_pred": 77,
+        "tp": 77,
+        "fp": 0,
+        "fn": 7
+      },
+      "topk": {
+        "5": {
+          "rank_precision": 0.1833,
+          "precision": 0.06,
+          "recall": 0.1833,
+          "f1": 0.0869
+        },
+        "10": {
+          "rank_precision": 0.1833,
+          "precision": 0.03,
+          "recall": 0.1833,
+          "f1": 0.0502
+        },
+        "20": {
+          "rank_precision": 0.1833,
+          "precision": 0.015,
+          "recall": 0.1833,
+          "f1": 0.0273
+        }
+      },
+      "threshold": 0.1763322353363037,
+      "pruned": 36,
+      "positive_pruned": 0,
+      "positive_retention": 1.0,
+      "correct_label_docs": 3,
+      "first_true": 3.3636363636363638,
+      "base": "4",
+      "lost_gold": [],
+      "new_gold": [],
+      "pruned_gold_ids": [],
+      "live_minus_replay": {}
+    }
+  },
+  "ordering": {
+    "2": {
+      "cohort": 83,
+      "fixed_rank": 2.2289156626506026,
+      "new_rank": 2.2289156626506026,
+      "earlier": 0,
+      "later": 0,
+      "savings_positive": 0,
+      "savings_negative": 0,
+      "first_gold": 4.4,
+      "fixed_pairs_calls": 1847,
+      "first_two": 70
+    },
+    "3": {
+      "cohort": 83,
+      "fixed_rank": 2.2289156626506026,
+      "new_rank": 3.4698795180722892,
+      "earlier": 7,
+      "later": 51,
+      "savings_positive": -7,
+      "savings_negative": -87,
+      "first_gold": 4.2,
+      "fixed_pairs_calls": 1949,
+      "first_two": 41
+    },
+    "4": {
+      "cohort": 83,
+      "fixed_rank": 2.2289156626506026,
+      "new_rank": 3.4939759036144578,
+      "earlier": 9,
+      "later": 49,
+      "savings_positive": -4,
+      "savings_negative": -101,
+      "first_gold": 5,
+      "fixed_pairs_calls": 1952,
+      "first_two": 36
+    }
+  },
+  "examples": {
+    "18": {
+      "gold": [],
+      "runs": {
+        "2": {
+          "matched": "Hepatic function abnormal",
+          "lm_calls": 2
+        },
+        "3": {
+          "matched": "Hepatic function abnormal",
+          "lm_calls": 7,
+          "pruned": false,
+          "max_score": 0.8173812031745911
+        },
+        "4": {
+          "matched": "Hepatic function abnormal",
+          "lm_calls": 3,
+          "pruned": false,
+          "max_score": 0.49010151624679565
+        },
+        "5-100": {
+          "matched": "Hepatic function abnormal",
+          "lm_calls": 3,
+          "pruned": false,
+          "max_score": 0.49010151624679565
+        },
+        "5-95": {
+          "matched": "Hepatic function abnormal",
+          "lm_calls": 3,
+          "pruned": false,
+          "max_score": 0.49010151624679565
+        }
+      }
+    }
+  }
+}
