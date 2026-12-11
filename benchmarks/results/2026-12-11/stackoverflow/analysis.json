@@ -1,0 +1,624 @@
+{
+  "suite": "stackoverflow",
+  "commit": "fdff8ba5231e0e640dba745225f6f50ba1991ad3",
+  "started_utc": "2026-12-11T13:41:56Z",
+  "ended_utc": "2026-12-11T14:59:56Z",
+  "elapsed_s": 4680.0,
+  "test": 250,
+  "positive": 91,
+  "validation": 500,
+  "val_positive": 159,
+  "labels": [
+    "python",
+    "database",
+    ".net",
+    "linux",
+    "multithreading",
+    "c++",
+    "sql-server",
+    "c#",
+    "java",
+    "html"
+  ],
+  "thresholds": {
+    "conservative": {
+      "threshold": 0.7448453903198242,
+      "target_retention": 1.0,
+      "n_positive": 159,
+      "n_pruned": 26,
+      "n_positive_pruned": 0,
+      "observed_positive_retention": 1.0
+    },
+    "retain_95": {
+      "threshold": 0.755764365196228,
+      "target_retention": 0.95,
+      "n_positive": 159,
+      "n_pruned": 69,
+      "n_positive_pruned": 7,
+      "observed_positive_retention": 0.9559748427672956
+    }
+  },
+  "prep_s": 30.33,
+  "prep_timer": "experiment5_preparation_wall_s.txt",
+  "validation_score_s": 16.19,
+  "calibration_s": 6.98,
+  "data_sha256": "0f4934f25e95aeb166f821ce5399ee46ca79086589b0a89394e382e11c7735ee",
+  "scores_device": "cuda:0",
+  "embedding_files": 4,
+  "fresh_servers": 5,
+  "model_sha256": "f775c87029be95fb41df9e2882e6e938b73121c30ffc235ac6b6b880add49aa5",
+  "rows": {
+    "1": {
+      "key": "1",
+      "mode": "live",
+      "source": "experiment1/llama3.1-70b/stackoverflow/tag/n=250/summary_full.json",
+      "calls": 2500,
+      "actual_calls": 2500,
+      "test_s": 1630.43,
+      "timer": "experiment1_total_wall_s.txt",
+      "score_file": null,
+      "score_wall_s": null,
+      "inner_embedding_s": null,
+      "llm_stage_s": null,
+      "prompt_eval_tokens": 609373,
+      "generated_tokens": 10187,
+      "completed": 2500,
+      "quality": {
+        "precision": 0.5192,
+        "recall": 0.8901,
+        "f1": 0.6559,
+        "n_pred": 156,
+        "tp": 81,
+        "fp": 75,
+        "fn": 10
+      },
+      "vs_full": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "n_pred": 156,
+        "tp": 156,
+        "fp": 0,
+        "fn": 0
+      },
+      "topk": {
+        "5": {
+          "rank_precision": 0.8846,
+          "precision": 0.1846,
+          "recall": 0.8846,
+          "f1": 0.304
+        },
+        "10": {
+          "rank_precision": 0.8846,
+          "precision": 0.0923,
+          "recall": 0.8846,
+          "f1": 0.1667
+        },
+        "20": {
+          "rank_precision": 0.8846,
+          "precision": 0.0462,
+          "recall": 0.8846,
+          "f1": 0.0876
+        }
+      },
+      "threshold": null,
+      "pruned": 0,
+      "positive_pruned": 0,
+      "positive_retention": 1.0,
+      "correct_label_docs": 81,
+      "first_true": null
+    },
+    "2": {
+      "key": "2",
+      "mode": "live",
+      "source": "experiment2/llama3.1-70b/stackoverflow/tag/n=250/summary_early.json",
+      "calls": 1731,
+      "actual_calls": 1731,
+      "test_s": 849.83,
+      "timer": "experiment2_total_wall_s.txt",
+      "score_file": null,
+      "score_wall_s": null,
+      "inner_embedding_s": null,
+      "llm_stage_s": null,
+      "prompt_eval_tokens": 202992,
+      "generated_tokens": 7049,
+      "completed": 1731,
+      "quality": {
+        "precision": 0.5226,
+        "recall": 0.8901,
+        "f1": 0.6585,
+        "n_pred": 155,
+        "tp": 81,
+        "fp": 74,
+        "fn": 10
+      },
+      "vs_full": {
+        "precision": 0.9935,
+        "recall": 0.9872,
+        "f1": 0.9904,
+        "n_pred": 155,
+        "tp": 154,
+        "fp": 1,
+        "fn": 2
+      },
+      "topk": {
+        "5": {
+          "rank_precision": 0.5495,
+          "precision": 0.1143,
+          "recall": 0.5495,
+          "f1": 0.1884
+        },
+        "10": {
+          "rank_precision": 0.5495,
+          "precision": 0.0571,
+          "recall": 0.5495,
+          "f1": 0.1032
+        },
+        "20": {
+          "rank_precision": 0.5495,
+          "precision": 0.0286,
+          "recall": 0.5495,
+          "f1": 0.0542
+        }
+      },
+      "threshold": null,
+      "pruned": 0,
+      "positive_pruned": 0,
+      "positive_retention": 1.0,
+      "correct_label_docs": 52,
+      "first_true": 5.038709677419355
+    },
+    "3": {
+      "key": "3",
+      "mode": "live",
+      "source": "experiment3",
+      "calls": 1234,
+      "actual_calls": 1234,
+      "test_s": 695.34,
+      "timer": "experiment3_total_wall_s.txt",
+      "score_file": "test_e5.json",
+      "score_wall_s": 11.38,
+      "inner_embedding_s": 4.179844248996233,
+      "llm_stage_s": 676.83,
+      "prompt_eval_tokens": 162528,
+      "generated_tokens": 4993,
+      "completed": 1234,
+      "quality": {
+        "precision": 0.5192,
+        "recall": 0.8901,
+        "f1": 0.6559,
+        "n_pred": 156,
+        "tp": 81,
+        "fp": 75,
+        "fn": 10
+      },
+      "vs_full": {
+        "precision": 0.9936,
+        "recall": 0.9936,
+        "f1": 0.9936,
+        "n_pred": 156,
+        "tp": 155,
+        "fp": 1,
+        "fn": 1
+      },
+      "topk": {
+        "5": {
+          "rank_precision": 0.7033,
+          "precision": 0.1451,
+          "recall": 0.7033,
+          "f1": 0.2397
+        },
+        "10": {
+          "rank_precision": 0.7033,
+          "precision": 0.0725,
+          "recall": 0.7033,
+          "f1": 0.1312
+        },
+        "20": {
+          "rank_precision": 0.7033,
+          "precision": 0.0363,
+          "recall": 0.7033,
+          "f1": 0.0689
+        }
+      },
+      "threshold": null,
+      "pruned": 0,
+      "positive_pruned": 0,
+      "positive_retention": 1.0,
+      "correct_label_docs": 66,
+      "first_true": 1.8846153846153846
+    },
+    "5-100": {
+      "key": "5-100",
+      "mode": "live",
+      "source": "experiment5",
+      "calls": 1125,
+      "actual_calls": 1125,
+      "test_s": 575.87,
+      "timer": "experiment5_test_wall_s.txt",
+      "score_file": "test_e5_exp5.json",
+      "score_wall_s": 11.36,
+      "inner_embedding_s": 4.132645503996173,
+      "llm_stage_s": 557.3,
+      "prompt_eval_tokens": 152389,
+      "generated_tokens": 4563,
+      "completed": 1125,
+      "quality": {
+        "precision": 0.5132,
+        "recall": 0.8571,
+        "f1": 0.642,
+        "n_pred": 152,
+        "tp": 78,
+        "fp": 74,
+        "fn": 13
+      },
+      "vs_full": {
+        "precision": 0.9934,
+        "recall": 0.9679,
+        "f1": 0.9805,
+        "n_pred": 152,
+        "tp": 151,
+        "fp": 1,
+        "fn": 5
+      },
+      "topk": {
+        "5": {
+          "rank_precision": 0.6703,
+          "precision": 0.1385,
+          "recall": 0.6703,
+          "f1": 0.2287
+        },
+        "10": {
+          "rank_precision": 0.6703,
+          "precision": 0.0692,
+          "recall": 0.6703,
+          "f1": 0.1252
+        },
+        "20": {
+          "rank_precision": 0.6703,
+          "precision": 0.0346,
+          "recall": 0.6703,
+          "f1": 0.0657
+        }
+      },
+      "threshold": 0.7448453903198242,
+      "pruned": 14,
+      "positive_pruned": 4,
+      "positive_retention": 0.9560439560439561,
+      "correct_label_docs": 63,
+      "first_true": 1.875,
+      "base": "3",
+      "lost_gold": [
+        21,
+        143,
+        216
+      ],
+      "new_gold": [],
+      "pruned_gold_ids": [
+        21,
+        143,
+        180,
+        216
+      ]
+    },
+    "5-95": {
+      "key": "5-95",
+      "mode": "live",
+      "source": "experiment5_retain_95",
+      "calls": 951,
+      "actual_calls": 951,
+      "test_s": 568.31,
+      "timer": "experiment5_retain_95_test_wall_s.txt",
+      "score_file": "test_e5_exp5_retain_95.json",
+      "score_wall_s": 11.38,
+      "inner_embedding_s": 4.164121460002207,
+      "llm_stage_s": 549.84,
+      "prompt_eval_tokens": 135795,
+      "generated_tokens": 3867,
+      "completed": 951,
+      "quality": {
+        "precision": 0.5423,
+        "recall": 0.8462,
+        "f1": 0.6609,
+        "n_pred": 142,
+        "tp": 77,
+        "fp": 65,
+        "fn": 14
+      },
+      "vs_full": {
+        "precision": 0.993,
+        "recall": 0.9038,
+        "f1": 0.9463,
+        "n_pred": 142,
+        "tp": 141,
+        "fp": 1,
+        "fn": 15
+      },
+      "topk": {
+        "5": {
+          "rank_precision": 0.6648,
+          "precision": 0.1363,
+          "recall": 0.6648,
+          "f1": 0.2255
+        },
+        "10": {
+          "rank_precision": 0.6648,
+          "precision": 0.0681,
+          "recall": 0.6648,
+          "f1": 0.1234
+        },
+        "20": {
+          "rank_precision": 0.6648,
+          "precision": 0.0341,
+          "recall": 0.6648,
+          "f1": 0.0647
+        }
+      },
+      "threshold": 0.755764365196228,
+      "pruned": 38,
+      "positive_pruned": 6,
+      "positive_retention": 0.9340659340659341,
+      "correct_label_docs": 62,
+      "first_true": 1.767605633802817,
+      "base": "3",
+      "lost_gold": [
+        21,
+        143,
+        203,
+        216
+      ],
+      "new_gold": [],
+      "pruned_gold_ids": [
+        21,
+        68,
+        143,
+        180,
+        203,
+        216
+      ]
+    },
+    "R5-100": {
+      "key": "R5-100",
+      "mode": "replay",
+      "source": "experiment5_conservative_replay.json",
+      "calls": 1124,
+      "actual_calls": 0,
+      "test_s": null,
+      "timer": null,
+      "score_file": null,
+      "score_wall_s": null,
+      "inner_embedding_s": null,
+      "llm_stage_s": null,
+      "prompt_eval_tokens": null,
+      "generated_tokens": null,
+      "completed": null,
+      "quality": {
+        "precision": 0.5166,
+        "recall": 0.8571,
+        "f1": 0.6446,
+        "n_pred": 151,
+        "tp": 78,
+        "fp": 73,
+        "fn": 13
+      },
+      "vs_full": {
+        "precision": 0.9934,
+        "recall": 0.9615,
+        "f1": 0.9772,
+        "n_pred": 151,
+        "tp": 150,
+        "fp": 1,
+        "fn": 6
+      },
+      "topk": {
+        "5": {
+          "rank_precision": 0.6703,
+          "precision": 0.1385,
+          "recall": 0.6703,
+          "f1": 0.2287
+        },
+        "10": {
+          "rank_precision": 0.6703,
+          "precision": 0.0692,
+          "recall": 0.6703,
+          "f1": 0.1252
+        },
+        "20": {
+          "rank_precision": 0.6703,
+          "precision": 0.0346,
+          "recall": 0.6703,
+          "f1": 0.0657
+        }
+      },
+      "threshold": 0.7448453903198242,
+      "pruned": 14,
+      "positive_pruned": 4,
+      "positive_retention": 0.9560439560439561,
+      "correct_label_docs": 63,
+      "first_true": 1.814569536423841,
+      "base": "3",
+      "lost_gold": [
+        21,
+        143,
+        216
+      ],
+      "new_gold": [],
+      "pruned_gold_ids": [
+        21,
+        143,
+        180,
+        216
+      ],
+      "live_minus_replay": {
+        "85": -2,
+        "116": -6,
+        "133": 9
+      }
+    },
+    "R5-95": {
+      "key": "R5-95",
+      "mode": "replay",
+      "source": "experiment5_retain_95_replay.json",
+      "calls": 957,
+      "actual_calls": 0,
+      "test_s": null,
+      "timer": null,
+      "score_file": null,
+      "score_wall_s": null,
+      "inner_embedding_s": null,
+      "llm_stage_s": null,
+      "prompt_eval_tokens": null,
+      "generated_tokens": null,
+      "completed": null,
+      "quality": {
+        "precision": 0.5461,
+        "recall": 0.8462,
+        "f1": 0.6638,
+        "n_pred": 141,
+        "tp": 77,
+        "fp": 64,
+        "fn": 14
+      },
+      "vs_full": {
+        "precision": 0.9929,
+        "recall": 0.8974,
+        "f1": 0.9428,
+        "n_pred": 141,
+        "tp": 140,
+        "fp": 1,
+        "fn": 16
+      },
+      "topk": {
+        "5": {
+          "rank_precision": 0.6648,
+          "precision": 0.1363,
+          "recall": 0.6648,
+          "f1": 0.2255
+        },
+        "10": {
+          "rank_precision": 0.6648,
+          "precision": 0.0681,
+          "recall": 0.6648,
+          "f1": 0.1234
+        },
+        "20": {
+          "rank_precision": 0.6648,
+          "precision": 0.0341,
+          "recall": 0.6648,
+          "f1": 0.0647
+        }
+      },
+      "threshold": 0.755764365196228,
+      "pruned": 38,
+      "positive_pruned": 6,
+      "positive_retention": 0.9340659340659341,
+      "correct_label_docs": 62,
+      "first_true": 1.75177304964539,
+      "base": "3",
+      "lost_gold": [
+        21,
+        143,
+        203,
+        216
+      ],
+      "new_gold": [],
+      "pruned_gold_ids": [
+        21,
+        68,
+        143,
+        180,
+        203,
+        216
+      ],
+      "live_minus_replay": {
+        "116": -6
+      }
+    }
+  },
+  "ordering": {
+    "2": {
+      "cohort": 155,
+      "fixed_rank": 5.038709677419355,
+      "new_rank": 5.038709677419355,
+      "earlier": 0,
+      "later": 0,
+      "savings_positive": 0,
+      "savings_negative": 0,
+      "first_gold": 7.329670329670329,
+      "fixed_pairs_calls": 1730,
+      "first_two": 51
+    },
+    "3": {
+      "cohort": 154,
+      "fixed_rank": 5.045454545454546,
+      "new_rank": 1.8766233766233766,
+      "earlier": 111,
+      "later": 17,
+      "savings_positive": 313,
+      "savings_negative": 184,
+      "first_gold": 1.7692307692307692,
+      "fixed_pairs_calls": 1237,
+      "first_two": 120
+    }
+  },
+  "examples": {
+    "21": {
+      "gold": [
+        "c#"
+      ],
+      "runs": {
+        "2": {
+          "matched": ".net",
+          "lm_calls": 3
+        },
+        "3": {
+          "matched": "c#",
+          "lm_calls": 1,
+          "pruned": false,
+          "max_score": 0.7433619499206543
+        },
+        "5-100": {
+          "matched": null,
+          "lm_calls": 0,
+          "pruned": true,
+          "max_score": 0.7433619499206543
+        },
+        "5-95": {
+          "matched": null,
+          "lm_calls": 0,
+          "pruned": true,
+          "max_score": 0.7433619499206543
+        }
+      }
+    },
+    "23": {
+      "gold": [
+        "html"
+      ],
+      "runs": {
+        "2": {
+          "matched": "html",
+          "lm_calls": 10
+        },
+        "3": {
+          "matched": "html",
+          "lm_calls": 1,
+          "pruned": false,
+          "max_score": 0.8035272359848022
+        },
+        "5-100": {
+          "matched": "html",
+          "lm_calls": 1,
+          "pruned": false,
+          "max_score": 0.8035272359848022
+        },
+        "5-95": {
+          "matched": "html",
+          "lm_calls": 1,
+          "pruned": false,
+          "max_score": 0.8035272359848022
+        }
+      }
+    }
+  }
+}
