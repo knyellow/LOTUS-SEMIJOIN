@@ -1,0 +1,232 @@
+{
+  "panel": "stackoverflow",
+  "title": "Stack Overflow",
+  "run_date": "2026-12-08",
+  "code_sha": "c8c811aa1ccdd12bc9aee9864680ebc186d1d841",
+  "execution_order": [
+    1,
+    2,
+    3,
+    5
+  ],
+  "repeats_per_condition": 1,
+  "validation_n": 500,
+  "test_n": 250,
+  "test_gold_n": 91,
+  "labels": [
+    "python",
+    "database",
+    ".net",
+    "linux",
+    "multithreading",
+    "c++",
+    "sql-server",
+    "c#",
+    "java",
+    "html"
+  ],
+  "llm": {
+    "model_file": "Meta-Llama-3.1-70B-Instruct-Q4_K_M.gguf",
+    "model_sha256": "f775c87029be95fb41df9e2882e6e938b73121c30ffc235ac6b6b880add49aa5",
+    "model_source": "bartowski/Meta-Llama-3.1-70B-Instruct-GGUF",
+    "model_revision": "83fb6e83d0a8aada42d499259bc929d922e9a558",
+    "backend": "llama.cpp",
+    "backend_revision": "a105b192467c08611c1a00aec4f322bb947275ee",
+    "backend_build": 13004,
+    "backend_binary_sha256": "f9684545d21ac70a461ff03613e96cc6c87f3e1fa2ff1fe6a016e264a1510e80",
+    "client_model_alias": "hosted_vllm/llama3.1-70b",
+    "temperature": 0,
+    "max_tokens": 256,
+    "workers": 8,
+    "llm_batch": 8,
+    "gpu_model": "Tesla V100-SXM2-16GB",
+    "gpu_count": 4,
+    "cpu_model": "Intel Xeon E5-2667 v4 @ 3.20GHz",
+    "cpu_sockets": 2,
+    "cpu_physical_cores": 16,
+    "cpu_logical_threads": 32,
+    "host_ram_record": "125 GiB",
+    "embedding_device": "cpu",
+    "server_args": "-ngl 99 -c 65536 --parallel 8 -fa on -ctk q8_0 -ctv q8_0 --no-jinja --chat-template llama3",
+    "context_tokens_total": 65536,
+    "context_tokens_per_slot": 8192,
+    "python_version": "Python 3.11.18",
+    "python_packages": [
+      "datasets==5.0.1",
+      "huggingface-hub==0.36.0",
+      "litellm==1.80.0",
+      "numpy==1.26.4",
+      "pandas==2.3.3",
+      "sentence-transformers==3.4.1",
+      "torch==2.9.1",
+      "transformers==4.57.1"
+    ],
+    "nvidia_driver": "580.196.07"
+  },
+  "embedding_scorers": {
+    "3": {
+      "model": "intfloat/e5-base-v2",
+      "revision": "f52bf8ec8c7124536f0efb74aca902b2995e5bcd",
+      "max_seq_length": 512,
+      "normalize_embeddings": true,
+      "representation": "question_chunk_max",
+      "chunking": {
+        "version": 1,
+        "token_budget": 128,
+        "overlap": 0,
+        "tokenizers": {
+          "e5": {
+            "model": "intfloat/e5-base-v2",
+            "sha256": "bf2934a945959f568c972034f8b148a77f5b2e471a4596dea0a7dc503ee09436"
+          }
+        }
+      },
+      "document_prefix": "passage: ",
+      "label_prefix": "query: "
+    }
+  },
+  "input_sha256": "0f4934f25e95aeb166f821ce5399ee46ca79086589b0a89394e382e11c7735ee",
+  "validation_input_sha256": "88a9ae80a88bde36bce9d33d6a277f9603d7b9c92fc08f654a227ae85a913f14",
+  "chunks_sha256": "bc5dc422240c1f631451d3aca0f0a4d927567b459705afd72bf065ac26bd13e4",
+  "server_reset": "fresh server before every experiment",
+  "provenance": {
+    "server_command.txt": {
+      "archive": "06_stackoverflow.tar.gz",
+      "source_member": "06_stackoverflow/stack_run_01/server_command.txt",
+      "sha256": "e51f60fc6e377ec1e301555d24871fc97782afa12fa5f1d057f523c2f713261f",
+      "bytes": 275
+    },
+    "llama_version.txt": {
+      "archive": "06_stackoverflow.tar.gz",
+      "source_member": "06_stackoverflow/stack_run_01/llama_version.txt",
+      "sha256": "c5f2daaba420fdfaba3e767c0e36ac3a6000103647032eefc43e5b2d453ab009",
+      "bytes": 90
+    },
+    "cpu.txt": {
+      "archive": "06_stackoverflow.tar.gz",
+      "source_member": "06_stackoverflow/stack_run_01/cpu.txt",
+      "sha256": "ecc993a0f4871f5876146a25443150c75cfcdbfd33faa13e7ea7e672240fe569",
+      "bytes": 3535
+    },
+    "memory.txt": {
+      "archive": "06_stackoverflow.tar.gz",
+      "source_member": "06_stackoverflow/stack_run_01/memory.txt",
+      "sha256": "01541e87412871c706f3e84957fd46daebab0cf1ffe69e999aea295053a26ae2",
+      "bytes": 207
+    },
+    "python_packages.txt": {
+      "archive": "06_stackoverflow.tar.gz",
+      "source_member": "06_stackoverflow/stack_run_01/python_packages.txt",
+      "sha256": "df40d02f5765478242f251841c0c9c1f9dee645750429f14481e74ff32c69083",
+      "bytes": 1833
+    },
+    "server-files.sha256": {
+      "archive": "06_stackoverflow.tar.gz",
+      "source_member": "06_stackoverflow/stack_run_01/server-files.sha256",
+      "sha256": "f0241954eb90c9e07e92a5414f1105989e0de1bba325e3c1da7ca52c19de7043",
+      "bytes": 232
+    },
+    "python_version.txt": {
+      "archive": "06_stackoverflow.tar.gz",
+      "source_member": "06_stackoverflow/stack_run_01/python_version.txt",
+      "sha256": "8dab88328537f15c219ff04f4c55b0150f9867347067f4b5868ed8b0769249af",
+      "bytes": 15
+    },
+    "code_commit.txt": {
+      "archive": "06_stackoverflow.tar.gz",
+      "source_member": "06_stackoverflow/stack_run_01/code_commit.txt",
+      "sha256": "1cb36974c8ff79ca06fbbf6a7e2d65854d5165466939aad748de58845466a778",
+      "bytes": 41
+    },
+    "nvidia-smi.txt": {
+      "archive": "06_stackoverflow.tar.gz",
+      "source_member": "06_stackoverflow/stack_run_01/nvidia-smi.txt",
+      "sha256": "f84b43eadf10515a4968be5c9308fda83a79e5ea4f9d0a7e32ba2c90effac2da",
+      "bytes": 55912
+    },
+    "input/summary.json": {
+      "archive": "06_stackoverflow.tar.gz",
+      "source_member": "06_stackoverflow/stack_run_01/input/summary.json",
+      "sha256": "503ed5b9db2c7af32c67de377549f5d17317871404287c6b4560d89b49eabc2c",
+      "bytes": 2642
+    }
+  },
+  "dataset": {
+    "name": "Stack Overflow question/tag join",
+    "source_repository": "Kronk12/CS-541-Semantic-Join-Exploration",
+    "source_revision": "d16b468846326baf2b325ffca735dd0d0f37bde3",
+    "seed": "20261207",
+    "test_validation_id_overlap": 0,
+    "test_validation_text_overlap": 0
+  },
+  "notes": [
+    "3/4/5 settings are recorded directly in manifests; 1/2 generation settings are reconstructed from the recorded source commit and launch settings.",
+    "The 12/8 launchers require no tracked differences from HEAD. Per-experiment snapshots of every untracked or ignored file are not preserved.",
+    "Model alias hosted_vllm names the client route. Actual service is llama.cpp.",
+    "Download/cache preparation and LLM-server startup occur outside the test timer. Model loading inside the score command is included.",
+    "Main CPU embeddings and GPU-only auxiliary timings are separate runs. No 70B process was running during GPU-only timing. Liver auxiliary timing preceded 70B startup; blood/Stack auxiliary timing followed the respective suite.",
+    "These historical results have one live conservative pruning run. retain_95 is replay only. PR9 is a later execution design."
+  ],
+  "display_rows": [
+    [
+      "본 실험일 / 순서",
+      "2026-12-08 / 1→2→3→5"
+    ],
+    [
+      "실험을 실행한 저장소 커밋",
+      "c8c811a"
+    ],
+    [
+      "LLM과 양자화",
+      "Meta-Llama-3.1-70B-Instruct · Q4_K_M GGUF"
+    ],
+    [
+      "실제 추론 서버",
+      "llama.cpp b13004 · a105b1924"
+    ],
+    [
+      "70B가 사용한 GPU",
+      "V100-SXM2-16GB × 4장"
+    ],
+    [
+      "본 실험의 임베딩 장치",
+      "CPU · 1·2번은 정렬용 점수 계산 없음, CPU E5 초기화는 포함"
+    ],
+    [
+      "임베딩 모델",
+      "3·5번 E5-base-v2"
+    ],
+    [
+      "CPU / 시스템 RAM",
+      "Xeon E5-2667 v4 × 2 · 16코어/32스레드 / 약 125 GiB"
+    ],
+    [
+      "LLM 요청 설정",
+      "temperature 0 · 최대 출력 256토큰 · workers 8 · LLM batch 8"
+    ],
+    [
+      "서버 재시작과 캐시",
+      "실험마다 70B 프로세스 재시작 · 파일·모델 다운로드 캐시는 사전 준비"
+    ],
+    [
+      "NVIDIA 드라이버",
+      "580.196.07"
+    ],
+    [
+      "Test / validation",
+      "250개(정답 양성 91개) / 500개"
+    ],
+    [
+      "70B / 임베딩에 넣은 내용",
+      "같은 질문 제목·본문·코드 · 정제 후 앞 8,000자, 길이가 제한 이내라 시험 250개 모두 전체 포함"
+    ],
+    [
+      "공통 조각과 점수",
+      "128토큰 예산 · 겹침 없음 · 벡터 정규화 · 후보별 조각 cosine 최댓값"
+    ],
+    [
+      "5번 정책과 측정 횟수",
+      "조건별 1회 · 보수적 정책만 70B 실측 · 95%는 저장 판정 replay"
+    ]
+  ]
+}
