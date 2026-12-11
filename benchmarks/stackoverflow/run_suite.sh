@@ -32,6 +32,8 @@ export no_proxy="$NO_PROXY"
 export STACK_INPUT="$R/input/input.json"
 
 source ./semijoin_server.sh
+source ./semijoin_embedding.sh
+prepare_embedding_gpu managed
 prepare_server "$llama_server" "$gguf"
 python -m pip freeze > "$R/python_packages.txt"
 python --version > "$R/python_version.txt"
@@ -45,45 +47,70 @@ score() {
   local -a limit=()
   if [ "$split" = test ]; then limit=(--n-articles 250); fi
   /usr/bin/time -f '%e' -o "$R/${output}_wall_s.txt" \
-    env CUDA_VISIBLE_DEVICES='' python -m stackoverflow.semijoin score \
-    --split "$split" --model e5 --device cpu "${limit[@]}" --output "$R/$output.json" > "$R/$output.log" 2>&1
-  stack_cli verify-scores "$R/$output.json" "$split"
+    env CUDA_VISIBLE_DEVICES="$EMBED_GPU_UUID" python -m stackoverflow.semijoin score \
+    --split "$split" --model e5 --device "$EMBED_DEVICE" "${limit[@]}" --output "$R/$output.json" > "$R/$output.log" 2>&1
+  check_embedding_server "${output}_end"
+  stack_cli verify-scores "$R/$output.json" "$split" "$EMBED_DEVICE"
+}
+prepare_pruning() {
+  score validation validation_e5
+  /usr/bin/time -f '%e' -o "$R/calibration_wall_s.txt" \
+    python -m stackoverflow.semijoin calibrate "$R/validation_e5.json" \
+    --output "$R/thresholds.json" > "$R/calibration.log" 2>&1
+  test -s "$R/thresholds.json"
 }
 workflow() {
-  local number="$1" test_scores=test_e5
-  local -a policy=()
+  local number="$1" name="$2" test_scores=test_e5 policy=conservative
+  local -a calibration=()
   if [ "$number" = 5 ]; then
-    score validation validation_e5
-    /usr/bin/time -f '%e' -o "$R/calibration_wall_s.txt" \
-      python -m stackoverflow.semijoin calibrate "$R/validation_e5.json" \
-      --output "$R/thresholds.json" > "$R/calibration.log" 2>&1
     test_scores=test_e5_exp5
-    policy=(--calibration "$R/thresholds.json" --policy conservative)
+    if [ "$name" = experiment5_retain_95 ]; then
+      test_scores=test_e5_exp5_retain_95
+      policy=retain_95
+    fi
+    calibration=(--calibration "$R/thresholds.json" --policy "$policy")
   fi
   score test "$test_scores"
-  /usr/bin/time -f '%e' -o "$R/experiment${number}_llm_wall_s.txt" \
+  /usr/bin/time -f '%e' -o "$R/${name}_llm_wall_s.txt" \
     python -m stackoverflow.semijoin run "$R/$test_scores.json" --experiment "$number" \
-    "${policy[@]}" --output-dir "$R/experiment$number" > "$R/experiment${number}_llm.log" 2>&1
+    "${calibration[@]}" --output-dir "$R/$name" > "$R/${name}_llm.log" 2>&1
 }
-export -f stack_cli score workflow
+export -f stack_cli score prepare_pruning workflow check_embedding_server embedding_server_gpus
 
 baseline_subdir=llama3.1-70b/stackoverflow/tag/n=250
-for experiment in 1 2 3 5; do
-  name="experiment$experiment"
+for run in 1 2 3 5 5_retain_95; do
+  experiment="${run%%_*}"
+  name="experiment$run"
   start_server "$name"
   preflight "$name"
-  timer=(/usr/bin/time -f '%e' -o "$R/${name}_total_wall_s.txt")
+  if [ "$experiment" = 1 ]; then run_embedding_probe e5 stackoverflow; fi
+  check_embedding_context
+  check_embedding_server "${name}_before_start"
+  timer="$R/${name}_total_wall_s.txt"
+  if [ "$run" = 5 ]; then
+    # One validation run fixes both thresholds before either test timer starts.
+    run_job "$R/${name}_prepare.log" \
+      /usr/bin/time -f '%e' -o "$R/${name}_preparation_wall_s.txt" bash -euo pipefail -c 'prepare_pruning'
+    check_embedding_context
+    check_embedding_server "${name}_after_preparation"
+  fi
+  if [ "$experiment" = 5 ]; then
+    test -s "$R/thresholds.json"
+    timer="$R/${name}_test_wall_s.txt"
+  fi
   if [ "$experiment" -le 2 ]; then
     mode=full
     if [ "$experiment" = 2 ]; then mode=early; fi
-    run_job "$R/$name.log" "${timer[@]}" env STACK_RESULTS_DIR="$R/$name" \
+    run_job "$R/$name.log" /usr/bin/time -f '%e' -o "$timer" env STACK_RESULTS_DIR="$R/$name" \
       python -m stackoverflow.semijoin baseline "$mode"
     test -s "$R/$name/$baseline_subdir/summary_$mode.json"
   else
-    run_job "$R/$name.log" "${timer[@]}" bash -euo pipefail -c 'workflow "$1"' -- "$experiment"
+    run_job "$R/$name.log" /usr/bin/time -f '%e' -o "$timer" \
+      bash -euo pipefail -c 'workflow "$1" "$2"' -- "$experiment" "$name"
     test -s "$R/$name/summary.json"
     test -s "$R/$name/articles.json"
   fi
+  check_embedding_server "${name}_before_shutdown"
   stop_server
   printf '%s completed\n' "$name" | tee -a "$R/completed_experiments.log"
 done
@@ -98,18 +125,7 @@ stack_cli report --scores "$R/test_e5.json" \
   --baseline-summary "$R/experiment2/$baseline_subdir/summary_early.json" \
   --run "$R/test_e5.json" "$R/experiment3" \
   --run "$R/test_e5_exp5.json" "$R/experiment5" \
+  --run "$R/test_e5_exp5_retain_95.json" "$R/experiment5_retain_95" \
   --replay "$R/experiment5_conservative_replay.json" \
-  --replay "$R/experiment5_retain_95_replay.json" --output "$R/comparison.json"
-python - "$R" <<'PY'
-import sys
-from pathlib import Path
-from biodex.semijoin_pruning import read_json, save_json
-
-root = Path(sys.argv[1])
-path = root / "comparison.json"
-result = read_json(path)
-for row in result["results"]:
-    timer = root / f"experiment{row['experiment']}_total_wall_s.txt"
-    row["total_wall_s"] = float(timer.read_text()) if row["mode"] == "live" else None
-save_json(path, result)
-PY
+  --replay "$R/experiment5_retain_95_replay.json" --require-both-pruning-policies \
+  --timing-root "$R" --output "$R/comparison.json"

@@ -19,6 +19,7 @@ MODEL = "FremyCompany/BioLORD-2023"
 MODELS = {"e5": "intfloat/e5-base-v2", "biolord": MODEL}
 CHUNK_TOKENS = 128
 REPRESENTATION = "abstract_chunk_max"
+PRUNING_TARGETS = {"conservative": 1.0, "retain_95": 0.95}
 
 
 class Scoring(NamedTuple):
@@ -227,12 +228,20 @@ def abstract_chunks(text: str, tokenizers: dict) -> list[str]:
     return chunks
 
 
+def load_embedding_model(model: str, device: str):
+    from lotus.models import SentenceTransformersRM
+
+    rm = SentenceTransformersRM(model=model, device=device, normalize_embeddings=True)
+    actual = str(rm.transformer.device)
+    if device.startswith("cuda") and (not actual.startswith("cuda") or (device != "cuda" and actual != device)):
+        raise ValueError(f"Embedding model requested {device} but loaded on {actual}.")
+    return rm
+
+
 def make_scores(args, *, benchmark=None, scoring=BIODEX_SCORING) -> None:
     if args.output.exists():
         raise ValueError("Score output already exists; reuse it or choose a new path.")
     from transformers import AutoTokenizer
-
-    from lotus.models import SentenceTransformersRM
 
     baseline = benchmark_module(benchmark)
     articles = baseline.load_articles(args.n_articles, split=args.split, include_abstract=True)
@@ -241,7 +250,7 @@ def make_scores(args, *, benchmark=None, scoring=BIODEX_SCORING) -> None:
         raise ValueError("The requested article set is empty.")
     started = time.perf_counter()
     model_name = getattr(args, "model", scoring.experiment_models[5])
-    rm = SentenceTransformersRM(model=scoring.models[model_name], device=args.device, normalize_embeddings=True)
+    rm = load_embedding_model(scoring.models[model_name], args.device)
     if rm.transformer.max_seq_length < CHUNK_TOKENS:
         raise ValueError("The embedding model input limit is smaller than the common chunk budget.")
     tokenizers = {
@@ -351,13 +360,16 @@ def calibrate_file(args, *, scoring=BIODEX_SCORING) -> None:
         {
             "scorer": scores["scorer"],
             "reactions": scores["reactions"],
+            "embedding_device": scores.get("embedding_device"),
             "validation_input_sha256": scores["input_sha256"],
-            "policies": {"conservative": calibrate(scores, 1.0), "retain_95": calibrate(scores, 0.95)},
+            "policies": {policy: calibrate(scores, target) for policy, target in PRUNING_TARGETS.items()},
         },
     )
 
 
-def threshold_from_args(args, scores: dict, scoring=BIODEX_SCORING) -> tuple[float | None, dict]:
+def threshold_from_args(
+    args, scores: dict, scoring=BIODEX_SCORING, *, live: bool = False
+) -> tuple[float | None, dict]:
     experiment = getattr(args, "experiment", 5)
     if experiment not in scoring.experiment_models:
         raise ValueError(f"Experiment {experiment} is unavailable for this benchmark.")
@@ -375,6 +387,12 @@ def threshold_from_args(args, scores: dict, scoring=BIODEX_SCORING) -> tuple[flo
         calibration = read_json(args.calibration)
         if calibration["scorer"] != scores["scorer"] or calibration["reactions"] != scores["reactions"]:
             raise ValueError("Calibration must use the same model, representation, and reaction panel.")
+        calibration_device = calibration.get("embedding_device")
+        score_device = scores.get("embedding_device")
+        if live and calibration_device is None and str(score_device).startswith("cuda"):
+            raise ValueError("GPU live runs require calibration with a recorded embedding device.")
+        if calibration_device is not None and calibration_device != score_device:
+            raise ValueError("Calibration and test scores must use the same embedding device.")
         threshold = calibration["policies"][args.policy]["threshold"]
         source = {
             "kind": "validation_calibration",
@@ -525,7 +543,7 @@ def run_locked(args, *, benchmark=None, scoring=BIODEX_SCORING) -> None:
 
     started = time.perf_counter()
     scores = load_scores(args.scores, scoring)
-    threshold, threshold_source = threshold_from_args(args, scores, scoring)
+    threshold, threshold_source = threshold_from_args(args, scores, scoring, live=True)
     if scores["split"] != "test":
         raise ValueError("Run the LLM evaluation on test scores.")
     articles = baseline.load_articles(len(scores["articles"]), split=scores["split"], include_abstract=True)
@@ -732,6 +750,89 @@ def panel_topk_metrics(
     return topk
 
 
+def add_wall_times(
+    results: list[dict], root: Path, *, panel: str, model: str | None = None, prompt: str | None = None
+) -> None:
+    """Read fresh live phase measurements; replay has no measured execution time."""
+    def seconds(path: Path) -> float:
+        try:
+            value = float(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as error:
+            raise ValueError(f"Missing or invalid wall time: {path}") from error
+        if not math.isfinite(value) or value < 0:
+            raise ValueError(f"Invalid wall time: {path}")
+        return value
+
+    root = root.resolve()
+    completion_log = root / "completed_experiments.log"
+    completed = set(completion_log.read_text(encoding="utf-8").splitlines()) if completion_log.is_file() else set()
+    stack_overflow = panel == "stackoverflow"
+    calibration_path = root / "thresholds.json"
+    calibration = None
+    calibration_sha = None
+    seen = set()
+    for row in results:
+        preparation = test = first_use = None
+        if row["mode"] == "live":
+            number = row["experiment"]
+            completion_name = name = f"experiment{number}"
+            if number == 5:
+                origin = row.get("threshold_source") or {}
+                policy = origin.get("policy")
+                if calibration is None and calibration_path.is_file():
+                    calibration = read_json(calibration_path)
+                    calibration_sha = digest(calibration)
+                if (origin.get("kind") != "validation_calibration" or policy not in PRUNING_TARGETS
+                        or calibration is None or origin.get("calibration_sha256") != calibration_sha
+                        or row["threshold"] != calibration["policies"][policy]["threshold"]):
+                    raise ValueError(f"Timed pruning requires its recorded validation calibration: {calibration_path}")
+                if policy == "retain_95":
+                    completion_name = name = "experiment5_retain_95"
+                elif not stack_overflow:
+                    name = "experiment5_conservative"
+            source = Path(row["source"])
+            expected = root / name
+            if number <= 2:
+                if model is None or prompt is None:
+                    raise ValueError("Baseline timing requires a recorded model and prompt.")
+                expected /= model.rsplit("/", 1)[-1]
+                if panel != "liver":
+                    expected /= panel
+                if prompt != "paper":
+                    expected /= prompt
+                mode = "full" if number == 1 else "early"
+                expected = expected / f"n={row['n_articles']}" / f"summary_{mode}.json"
+            if name in seen or source != expected:
+                raise ValueError("Timing requires one live run per experiment and policy from the same study directory.")
+            seen.add(name)
+            workflow = root / f"{name}_workflow"
+            if number == 5:
+                if stack_overflow:
+                    preparation_path = root / "experiment5_preparation_wall_s.txt"
+                    test_path = root / f"{name}_test_wall_s.txt"
+                else:
+                    preparation_path = root / "experiment5_conservative_workflow" / "preparation_wall_s.txt"
+                    test_path = workflow / "test_wall_s.txt"
+                preparation, test = seconds(preparation_path), seconds(test_path)
+            else:
+                test_path = (root / f"experiment{number}_total_wall_s.txt" if stack_overflow or number <= 2
+                             else workflow / "total_wall_s.txt")
+                preparation, test = 0.0, seconds(test_path)
+            if not stack_overflow and number >= 3:
+                status_path = workflow / "status.json"
+                status = read_json(status_path) if status_path.is_file() else None
+                if not isinstance(status, dict) or (
+                    status.get("experiment"), status.get("status"), status.get("exit_code")
+                ) != (number, "complete", 0):
+                    raise ValueError(f"Timing requires a completed workflow: {status_path}")
+            if f"{completion_name} completed" not in completed:
+                condition = "5 (retain_95)" if completion_name == "experiment5_retain_95" else str(number)
+                raise ValueError(f"Timing requires experiment {condition} completion in {completion_log}")
+            first_use = round(preparation + test, 2)
+        row.update(preparation_wall_s=preparation, test_wall_s=test,
+                   first_use_wall_s=first_use, total_wall_s=first_use)
+
+
 def report(args, *, benchmark=None, scoring=BIODEX_SCORING) -> None:
     """Standardize saved results after evaluation; never call the LLM or load the dataset."""
     baseline = benchmark_module(benchmark)
@@ -769,6 +870,17 @@ def report(args, *, benchmark=None, scoring=BIODEX_SCORING) -> None:
         threshold_from_args(SimpleNamespace(experiment=manifest["experiment"], threshold=manifest["threshold"],
                                             calibration=None), scores, scoring)
         live.append((manifest, records, summary, directory, scores))
+    pruning_gates = [(manifest["threshold"], manifest.get("threshold_source") or {})
+                     for manifest, *_ in live if manifest["experiment"] == 5]
+    validation_sources = [source for _, source in pruning_gates if source.get("kind") == "validation_calibration"]
+    missing_policies = sorted(PRUNING_TARGETS.keys() - {source.get("policy") for source in validation_sources})
+    strict_suite = getattr(args, "require_both_pruning_policies", False)
+    if strict_suite:
+        if missing_policies or len(pruning_gates) != len(PRUNING_TARGETS):
+            raise ValueError("The suite requires one live experiment 5 result per validation policy: conservative and retain_95.")
+        calibrations = {source.get("calibration_sha256") for source in validation_sources}
+        if len(calibrations) != 1 or not all(calibrations):
+            raise ValueError("Both live experiment 5 policies must use the same validation calibration.")
     keys = ("model", "instruction", "temperature", "max_tokens", "workers", "llm_batch",
             "endpoint_sha256", "llm_server_id")
     if live and any(any(m.get(key) != live[0][0].get(key) for key in keys) for m, *_ in live):
@@ -892,6 +1004,13 @@ def report(args, *, benchmark=None, scoring=BIODEX_SCORING) -> None:
             raise ValueError("Replay source is ambiguous; supply only its original live run.")
         manifest, records, _, _, scores = sources[0]
         summary = saved["summary"]
+        if strict_suite:
+            if manifest["experiment"] not in pruning_experiments - {5}:
+                raise ValueError("Suite replay must use the ordering-only live run for the pruning model.")
+            gate = (summary["threshold"], summary.get("threshold_source"))
+            if gate not in pruning_gates:
+                raise ValueError("Each suite replay must match a distinct live pruning policy, calibration and threshold.")
+            pruning_gates.remove(gate)
         threshold_from_args(SimpleNamespace(experiment=5, threshold=summary["threshold"], calibration=None), scores, scoring)
         replayed = apply_gate(scores, records, summary["threshold"])
         if (saved["articles"] != replayed or summary.get("experiment") != 5 or summary.get("replay") is not True
@@ -905,10 +1024,20 @@ def report(args, *, benchmark=None, scoring=BIODEX_SCORING) -> None:
     distinct_output(args.output, inputs)
     experiments = {1, 2, *scoring.experiment_models}
     live_experiments = {row["experiment"] for row in results if row["mode"] == "live"}
+    timing_root = getattr(args, "timing_root", None)
+    timing_note = "Timing is not standardized by this report; retain original scope-labelled timing artifacts."
+    if timing_root is not None:
+        if any(summary.get("resumed") for _, _, summary, _, _ in live):
+            raise ValueError("Resumed runs have no fresh wall time; omit --timing-root.")
+        add_wall_times(results, timing_root, panel=panel, model=model, prompt=prompt)
+        timing_note = ("Compare fresh live test_wall_s values. The experiment 5 policies share one preparation "
+                       "measurement. Each row's first_use_wall_s (also total_wall_s) adds that shared measurement "
+                       "to its own test duration. Count preparation once for the study.")
     save_json(args.output, {
         "reference_scores_sha256": digest(reference),
         "results": results,
         "missing_experiments": sorted(experiments - live_experiments),
+        "missing_pruning_policies": missing_policies,
         **({"not_applicable_experiments": sorted(set(range(1, 6)) - experiments)} if benchmark is not None else {}),
         "baseline_comparison": comparison,
         "notes": [
@@ -918,7 +1047,7 @@ def report(args, *, benchmark=None, scoring=BIODEX_SCORING) -> None:
             "K and F1 is computed before averaging. Full Join uses candidate order and early stopping returns at most "
             "one accepted label. Missing pair CSVs or no panel positives yield null.",
             "Historical row IDs/counts do not prove identical source articles, prompts, weights, or server state.",
-            "Timing is not standardized by this report; retain original scope-labelled timing artifacts.",
+            timing_note,
             "Replay LLM counts are simulated policy costs; aggregation and replay make no additional LLM calls.",
         ],
     })
@@ -949,6 +1078,9 @@ def main(*, benchmark=None, scoring=BIODEX_SCORING) -> None:
     reporting.add_argument("--baseline-summary", type=Path, action="append", default=[])
     reporting.add_argument("--run", dest="runs", type=Path, nargs=2, action="append", default=[], metavar=("SCORES", "DIR"))
     reporting.add_argument("--replay", type=Path, action="append", default=[])
+    reporting.add_argument("--timing-root", type=Path, help="Study directory containing fresh live timing files.")
+    reporting.add_argument("--require-both-pruning-policies", action="store_true",
+                           help="Require separately completed live results using both validation thresholds.")
     reporting.add_argument("--output", type=Path, required=True)
     reporting.set_defaults(action=partial(report, benchmark=benchmark, scoring=scoring))
     for name, action in [("run", partial(run, benchmark=benchmark, scoring=scoring)), ("replay", partial(replay, scoring=scoring))]:
@@ -957,7 +1089,7 @@ def main(*, benchmark=None, scoring=BIODEX_SCORING) -> None:
         thresholds = command.add_mutually_exclusive_group()
         thresholds.add_argument("--threshold", type=float)
         thresholds.add_argument("--calibration", type=Path)
-        command.add_argument("--policy", choices=["conservative", "retain_95"], default="conservative")
+        command.add_argument("--policy", choices=PRUNING_TARGETS, default="conservative")
         if name == "run":
             command.add_argument("--experiment", type=int, choices=list(scoring.experiment_models), default=5)
             command.add_argument("--baseline-summary", type=Path, action="append")

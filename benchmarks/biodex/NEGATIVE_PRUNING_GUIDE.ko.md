@@ -2,7 +2,7 @@
 
 이 문서는 **어떤 코드를 바꿨고 왜 그렇게 구현했는지** 설명합니다. 서버에서 실험을 실행하려면 [실행 가이드](NEGATIVE_PRUNING_RUNBOOK.ko.md)를, 기존 1·2번 수치의 근거를 확인하려면 [과거 70B 결과](HISTORICAL_70B_RESULTS.ko.md)를 읽으세요.
 
-서버 AI에게 일괄 실행을 맡길 때는 [서버 AI 실행 요청](SERVER_AI_EXPERIMENT_PROMPT.ko.md)을 전달합니다. 준비부터 실측·분석·백업까지의 수행 지시이며, 코드 검토용 설명과 구분합니다.
+세 벤치마크 전체를 맡길 때는 [서버 AI 통합 실행 요청](../SERVER_AI_ALL_BENCHMARKS.ko.md)을 전달합니다. main 커밋 고정부터 간 → 혈액 → Stack Overflow 실측·분석·백업까지 진행합니다. 간 패널만 맡길 때는 [패널 실행 요청](SERVER_AI_EXPERIMENT_PROMPT.ko.md)을 사용합니다.
 
 ## 1. 해결하려는 문제
 
@@ -12,9 +12,9 @@ Semi-join은 각 논문에 대해 **조건을 만족하는 라벨이 하나라�
 |---|---|---|
 | **3: E5 정렬** | E5 점수가 높은 라벨부터 LLM에 질문합니다. | 기존 순서보다 호출을 줄이는지 |
 | **4: BioLORD 정렬** | 같은 초록 조각을 BioLORD로 점수화합니다. | E5보다 witness를 앞에서 찾는지 |
-| **5: BioLORD + pruning** | 자체 validation 보정·test 점수 생성 후 낮은 점수 논문을 생략합니다. | 준비 비용을 포함한 추가 절감과 정답 누락의 교환 |
+| **5: BioLORD + pruning** | Validation에서 정한 두 임계값으로 낮은 점수 논문을 생략합니다. 각 정책은 새 test 점수와 70B 판정으로 실측합니다. | 두 임계값의 test 처리 시간·호출 수·정답 누락 차이 |
 
-**새 실측은 3→4→5 각 1회, 총 3회입니다.** 기존 70B 1·2번의 원본을 확보한 경우 같은 보고서에 집계할 수 있습니다. 3·4·5번은 점수 생성부터 독립 실행합니다. 5번의 validation·보정도 전체 시간에 포함하고, 실측 후 두 threshold의 replay는 추가 LLM 호출 없이 별도 수행합니다.
+**새 실측은 1→2→3→4→5(100%)→5(95%)입니다.** 각 실측은 같은 설정의 새 70B를 띄우고, 1·2번은 기존 baseline 경로를 사용합니다. 3번·4번과 두 5번은 test 점수 생성부터 독립적으로 실행합니다. 첫 5번 test 전에 validation 임베딩과 두 임계값 보정을 한 번 끝내고, 정책별 `test_wall_s`를 측정합니다. 실측 후 두 replay는 생략 규칙의 영향을 따로 보는 보조 분석입니다.
 
 3·4번은 같은 pair 판정이 주어지면 순서만 바꿔도 선택 결과가 같습니다. 5번은 논문을 생략하므로 결과를 바꿀 수 있는 근사 최적화입니다. 실제 live 실행은 LLM 판정 변동이 있을 수 있어 품질도 함께 측정합니다.
 
@@ -22,13 +22,13 @@ Semi-join은 각 논문에 대해 **조건을 만족하는 라벨이 하나라�
 
 | 항목 | 이번 설정 | 이유 |
 |---|---|---|
-| LLM | 70B Instruct Q4_K_M, GPU, batch·worker 8 | 재사용하는 1·2번의 보고된 모델·판정 조건에 맞춥니다. |
+| LLM | 70B Instruct Q4_K_M, GPU, batch·worker 8 | 1~5번 모두 같은 모델·판정 조건과 새 서버를 사용합니다. |
 | 데이터·질문 | BioDEX test 앞 250편, liver 10개 라벨, `paper` | 같은 질문과 논문 범위에서 비교합니다. |
 | Proxy 입력 | **Abstract 전체** | 초록의 뒷부분도 순서·생략 판단에 활용합니다. |
 | LLM 입력 | **`fulltext_processed[:8000]`** | 기존 LLM 판정 입력을 유지합니다. 단위는 문자입니다. |
-| 임베딩 장치 | **사전 시험을 통과한 GPU 한 장, 사용할 수 없으면 CPU** | 70B 배정을 유지하면서 임베딩을 가속합니다. 3번 전에 선택하고 네 점수 계산의 장치를 통일합니다. |
+| 임베딩 장치 | **사전 시험을 통과한 GPU 한 장** | 실행 전에 전체 UUID를 지정하고, 첫 70B가 올라간 뒤 1번 타이머 전에 시험합니다. 다섯 점수 생성에 같은 GPU를 사용합니다. |
 | 조각·점수 | 공통 128토큰 이내, 겹침 없음, 라벨별 최대 cosine similarity | 같은 텍스트 조각에서 모델을 비교하고 어느 조각의 관련 근거든 포착합니다. |
-| Threshold | Validation gold 양성 100% 보존이 주 조건, 최소 95%가 보조 조건 | 임의의 cutoff 대신 검증 데이터의 정답으로 비용·손실 조건을 정합니다. |
+| Threshold | Validation 정답 양성 100%를 남기는 `conservative`와 최소 95%를 남기는 `retain_95` | 검증 데이터로 두 조건을 정해 test 시간·호출 수·손실을 각각 실측합니다. |
 
 **Validation 보존율은 test 무누락이나 test recall을 보장하지 않습니다.** Test에서 버린 양성과 최종 품질을 확인합니다. 과거와 현재의 장비·빌드·cache 조건을 확인하지 못하면 과거 시간은 참고값으로 표시합니다.
 
@@ -38,7 +38,7 @@ Semi-join은 각 논문에 대해 **조건을 만족하는 라벨이 하나라�
 - E5는 기본적으로 512토큰까지 받을 수 있지만, 이번에는 BioLORD와 같은 원문 조각을 사용합니다. 각 모델을 별도로 최적화한 최고 성능 비교가 아니라 **같은 초록 조각에서의 모델 비교**입니다.
 - 한 조각의 의미가 라벨과 가깝다면 그 논문 안에서 해당 라벨을 먼저 평가하려고 최대 점수를 사용합니다. 긴 초록은 우연히 높은 최대값을 얻을 수 있으므로 threshold는 같은 조각 정책과 라벨 패널에서만 적용합니다.
 - 겹침을 두지 않아 중복 임베딩을 줄입니다. 경계에서 문맥이 끊길 수 있다는 한계는 남습니다.
-- GPU 수나 시스템 RAM만으로 사용 가능 여부를 판단하지 않습니다. 실제 score 실행 호스트에서 배정받은 GPU를 확인하고 두 모델을 별도 프로세스로 시험합니다. 사용할 수 없으면 CPU로 정하며, E5 test와 4번 BioLORD test, 5번 BioLORD validation·test 모두 선택한 같은 장치·GPU UUID를 사용합니다. [실행 전 장치 점검](NEGATIVE_PRUNING_RUNBOOK.ko.md#임베딩-장치-점검선택)
+- 실제 score 실행 호스트에서 배정받은 GPU를 확인하고 두 모델을 별도 프로세스로 시험합니다. 70B와 GPU를 공유하는 경우 70B가 기동된 상태로 시험합니다. E5 test와 4번 BioLORD test, 5번 BioLORD validation·test에 같은 GPU UUID를 사용합니다. [실행 전 장치 점검](NEGATIVE_PRUNING_RUNBOOK.ko.md#임베딩-gpu-점검)
 - 가중치·입력·정밀도·정규화는 장치 선택과 무관하게 유지합니다. CPU/GPU의 부동소수점 계산은 완전히 같지 않을 수 있으므로 점수·validation 보정을 섞지 않습니다. [PyTorch 수치 정확도 설명](https://docs.pytorch.org/docs/stable/notes/numerical_accuracy.html)
 - `paper`는 조건이 논문에 기술됐는지를 묻는 질문입니다. 실제 약물 부작용 여부를 묻는 `adr`로 바꾸지 않습니다. Test 정답은 입력 일치 점검·품질 평가·gold 순위 진단에 사용하며, 라벨 평가 순서·논문 생략·LLM 입력을 결정하는 데에는 사용하지 않습니다.
 - 고정된 test 자료에서 abstract 전체가 LLM 입력 8,000자 안에도 포함되는지는 [별도 증거 PR](https://github.com/knyellow/LOTUS-SEMIJOIN/pull/2)에서 검사합니다. 이 검사는 과거 노드의 데이터 revision이나 실제 서버의 추가 잘림까지 확인하지는 않습니다.
@@ -52,7 +52,7 @@ Semi-join은 각 논문에 대해 **조건을 만족하는 라벨이 하나라�
 | 파일 | 역할과 변경 이유 |
 |---|---|
 | [semijoin_pruning.py](semijoin_pruning.py) | 점수 생성·보정·실험 실행·replay·집계를 연결합니다. |
-| [run_semijoin_experiment.sh](run_semijoin_experiment.sh) | 실험별 필수 단계를 독립 실행하고 전체 외부 시간·성공/실패 상태를 기록합니다. |
+| [run_semijoin_experiment.sh](run_semijoin_experiment.sh) | 각 실험의 test 처리 시간과 완료 상태를 기록합니다. 5번은 test 전에 임계값 준비 시간도 측정합니다. |
 | [semijoin_baseline.py](semijoin_baseline.py) | 기존 설정·로더·조기 종료 실행기에 선택적 기능만 추가했습니다. |
 | [sentence_transformers_rm.py](../../lotus/models/sentence_transformers_rm.py) | 기존 임베딩 래퍼를 그대로 사용합니다. |
 | [sem_join.py](../../lotus/sem_ops/sem_join.py) | 기존 pair 판정 경로를 그대로 사용합니다. |
@@ -62,8 +62,9 @@ Semi-join은 각 논문에 대해 **조건을 만족하는 라벨이 하나라�
 ```text
 실행기      3: E5 test score → run
            4: BioLORD test score → run
-           5: BioLORD validation score → calibrate → 자체 test score → run
-           각 묶음 전체 외부 시간 측정, 이후 replay/report는 별도
+           5 공통 준비: BioLORD validation score → calibrate → 두 threshold
+           5(100%) test → 5(95%) test: 각각 새 BioLORD test score → 새 70B 판정·저장
+           각 구간의 외부 시간을 측정하고, 이후 replay/report 수행
 score      load_articles(include_abstract=True)
            → abstract_chunks → SentenceTransformersRM → 조각별 점수의 max
 calibrate  validation 점수·gold → calibrate → 두 threshold
@@ -101,7 +102,7 @@ Gold 라벨과 표적 라벨이 하나라도 겹치는 논문을 article-level �
 
 `make_scores()`는 한 번에 선택한 임베딩 모델 하나를 로드합니다. 다른 모델의 tokenizer는 공통 길이 검사에 사용합니다. E5는 문서에 `passage: `, 라벨에 `query: `를 붙이며 BioLORD에는 접두어를 붙이지 않습니다.
 
-기존 `score --device`가 LOTUS 래퍼를 거쳐 실제 SentenceTransformer 장치에 전달되므로 GPU 전환을 위한 Python 수정은 필요하지 않습니다. GPU에서는 임베딩 forward를 실행하며, 토크나이징·초록 분할·벡터를 CPU로 가져온 뒤의 유사도·max 집계는 기존처럼 CPU입니다. CPU 복사가 완료된 후 내부 시간을 기록하고, score 프로세스 종료로 해당 임베딩 GPU 메모리를 반환합니다. 70B 서버의 상주 메모리는 이와 별개입니다.
+`score --device cuda:0`은 LOTUS 래퍼를 거쳐 SentenceTransformer 장치에 전달됩니다. 마스크가 적용된 점수 프로세스는 승인된 물리 GPU 한 장에서 임베딩을 실행합니다. 토크나이징·초록 분할·유사도·max 집계는 CPU에서 수행합니다. 점수 프로세스가 끝나면 임베딩 GPU 메모리를 반환합니다. 런처는 구간 전환과 점수 생성 직후 처음 연결한 로컬 70B PID·리스너·GPU 목록을 확인합니다.
 
 정규화한 벡터의 내적으로 cosine similarity를 계산하고, 같은 논문·라벨의 조각 점수 중 최대를 사용합니다. 예를 들어 한 라벨의 조각 점수가 0.2와 0.8이면 논문 점수는 0.8입니다. 이 점수는 정답 판정이 아니라 평가 순서·생략 여부를 정하는 proxy입니다.
 
@@ -158,7 +159,7 @@ run_early_stop → pairwise_join = lotus.sem_ops.sem_join.sem_join
 
 ### 4.4 Threshold는 validation에서 먼저 고정합니다
 
-`calibrate_file()`은 전체 validation의 BioLORD 점수와 gold 양성을 사용합니다. 주 조건 `conservative`는 gold 양성 전부, 보조 조건 `retain_95`는 최소 95%를 남기는 경계 점수를 구합니다. LLM 호출은 없습니다. 100%·95% 규칙과 conservative 실측 방침을 실행 전에 고정하고, 실제 두 값은 5번에서 validation만으로 계산합니다. 4번 test 결과로 규칙이나 threshold를 조정하지 않습니다.
+`calibrate_file()`은 전체 validation의 BioLORD 점수와 정답 양성을 사용합니다. `conservative`는 양성 전부, `retain_95`는 최소 95%를 남기는 경계 점수를 구합니다. 보정의 LLM 호출은 0회입니다. 첫 5번 test 전에 두 값을 `thresholds.json`에 한 번 고정합니다. 실측마다 새 test 점수에 자기 임계값을 적용하고 70B 판정을 새로 수행합니다.
 
 <details>
 <summary>100%·95%를 정수 개수로 처리하는 이유</summary>
@@ -176,27 +177,29 @@ threshold = finite_positive_scores[
 
 ### 4.5 Replay와 report는 저장된 결과를 검증한 뒤 계산합니다
 
-`replay`는 독립 실측을 마친 뒤 4번의 원본 점수·저장 판정에 5번에서 정한 두 gate를 적용합니다. 정책별 품질·논리적 호출 수는 계산할 수 있지만, 실제 추가 LLM 호출은 0회이고 정책의 실측 시간은 없습니다.
+`replay`는 독립 실측을 마친 뒤 4번의 test 점수와 저장 판정을 고정한 채 두 임계값을 적용합니다. 생략 여부만 바꿔 선택 결과와 모의 호출 수를 비교하는 보조 분석입니다. 새 LLM 호출은 0회이고 시간은 미측정입니다. 정책별 실제 판정 품질과 속도는 두 5번 실측을 사용합니다.
 
 `report`는 선택 논문 ID를 같은 gold ID와 비교해 P/R/F1을 다시 계산합니다. 기존 `baseline.prf()`를 재사용해 반올림을 통일하고 정수 TP·FP·FN을 붙입니다. 저장된 실행 설정을 비교하므로 집계 컴퓨터의 모델 기본값으로 과거 설정을 덮어 해석하지 않습니다.
 
-이번 입력에는 과거 원본을 넣지 않아 `missing_experiments=[1,2]`, `vs_join_full=null`이 정상입니다. 공통 보고서는 품질·편수·호출 수를 집계하며 시간과 witness 순위는 원본 결과에서 읽습니다.
+전체 suite의 보고서는 새 baseline 두 개와 proxy 실측 네 개, 보조 replay 두 개를 포함합니다. `--require-both-pruning-policies`는 두 5번 실측이 하나의 보정 파일을 썼는지 검증합니다. 성공한 실행은 `missing_experiments=[]`와 `missing_pruning_policies=[]`를 출력합니다. 두 실측은 `threshold_source.policy`로 구분합니다. `vs_join_full`은 새 1번 선택 집합을 기준으로 계산합니다.
+
+`--timing-root`는 같은 실행 묶음의 외부 타이머를 연결합니다. 각 실측의 완료 기록과 정해진 결과 경로를 확인합니다. 5번은 실행에 사용한 `thresholds.json`으로 확인한 뒤 준비 시간을 연결합니다. 과거 결과나 수동 임계값 결과를 집계할 때는 `--timing-root`를 생략합니다.
 
 ## 5. 저장·재개·검증이 필요한 이유
 
 | 파일 | 담는 내용 |
 |---|---|
 | 점수 JSON | 모델·장치·조각·입력 식별자, 논문별 점수·gold |
-| `embedding-choice.json`·시험 로그 | 최종 CPU/GPU 선택·물리 GPU UUID·호스트·선택 이유와 두 모델의 실행 점검 |
+| `embedding-choice.json`·시험 로그 | GPU 장치·물리 UUID·호스트·가시 목록과 두 모델의 실행 점검 |
 | `manifest.json` | 실험·점수 해시·threshold·LLM·endpoint·서버 기록 식별자 |
 | `progress.jsonl` | 평가 완료 논문의 `_qid`, `matched`, `lm_calls`, `time_s` |
 | `articles.json` | 생략 논문을 포함한 전체 결과·gold·순위 |
 | `summary.json` | 실측 LLM 실행의 품질·편수·호출 수·내부 시간 |
-| `실험명_workflow/` | 독립 묶음의 status·전체 외부 시간·실행 로그. 5번은 validation·보정도 포함 |
+| `실험명_workflow/` | 각 실측의 완료 상태, test 외부 시간과 실행 로그. 첫 5번 workflow에 공통 준비 시간과 로그도 기록 |
 | Replay JSON | 원본 manifest, 새 `summary`, 새 `articles` 배열 |
-| `comparison.json` | `results` 배열과 공통 품질·출처·누락 실험 정보 |
+| `comparison.json` | 실험별 공통 품질·시간·출처와 누락 실험 정보 |
 
-모델·입력·정렬이 바뀐 기록을 섞으면 호출 수와 품질의 의미가 달라집니다. 따라서 점수는 덮어쓰지 않고, 같은 설정만 같은 폴더에서 재개하며, 새 시간 측정은 새 출력에서 시작합니다. 정확한 명령은 [중단 시 재개](NEGATIVE_PRUNING_RUNBOOK.ko.md#중단-시-재개)를 참고하세요.
+모델·입력·정렬이 바뀐 기록을 섞으면 호출 수와 품질의 의미가 달라집니다. 자동 런처는 새 출력에서만 실행합니다. 중단되면 원본을 보관하고 기존 시간은 부분 기록으로 남깁니다. [중단 시 처리](NEGATIVE_PRUNING_RUNBOOK.ko.md#중단-시-재개)
 
 <details>
 <summary>파일 보호와 완료 기록 검증의 세부 동작</summary>
@@ -204,14 +207,14 @@ threshold = finite_positive_scores[
 - 출력 잠금은 같은 폴더의 동시 writer를 막습니다. 중단된 JSONL은 마지막 미완성 꼬리만 복구하며 잘못된 완료 기록은 거부합니다.
 - `summary.manifest_sha256`은 설정과 결과를 연결합니다. 완료 재호출은 최초 요약·시간을 보존하고, 동일 기록으로 누락된 `articles.json`만 복구할 수 있습니다.
 - `completed_run()`은 replay와 report가 공유합니다. 원본 점수, 전체 평가 기록, 논문별 결과, 요약, manifest를 대조하며 보고 과정에서는 원본을 복구·수정하지 않습니다.
-- 공통 집계는 같은 입력·gold·라벨·조각·LLM 설정을 요구합니다. 4·5번은 별도 BioLORD test 점수 파일을 사용하며 `embedding_time_s`만 제외한 내용이 같아야 합니다. 각 실행과 원본 replay는 자기 점수 파일의 전체 해시를 검증합니다. 실제 값이 미세하게라도 다르면 비교를 중단하고 결과·정렬·gate를 확인합니다. Replay에는 검증된 원본 live run도 필요합니다.
+- 공통 집계는 같은 입력·gold·라벨·조각·LLM 설정을 요구합니다. 4번과 두 5번은 각각 별도 BioLORD test 점수를 사용하며 `embedding_time_s`만 제외한 내용이 같아야 합니다. 각 실행과 replay는 자기 점수와 원본 실행의 해시를 검증합니다. 값이 다르면 비교를 중단하고 결과·정렬·생략 결정을 확인합니다.
 - `LLM_SERVER_ID`와 해시는 저장 기록의 혼용을 검출합니다. 실제 가중치 파일·과거 서버의 동일성을 자동 입증하는 기능은 아닙니다.
-- 점수의 `embedding_device`는 요청 장치 문자열이고 `cuda:0`만으로 물리 GPU를 구별할 수 없습니다. CLI 보정·집계는 네 점수의 CPU/GPU 혼용을 자동 차단하지 않으므로 실행 문서에서 장치·UUID를 고정하고 선택 기록 및 네 파일을 대조합니다. `settings.sh`는 최종 선택 후 재개용 설정을 보존합니다.
+- 점수의 `embedding_device`에는 임베딩 자식 프로세스에서 보이는 CUDA 장치를 기록합니다. 물리 GPU UUID는 `embedding-choice.json`에서 대조합니다. 다섯 점수 JSON과 장치 기록, `settings.sh`에 저장한 실행 설정을 함께 보관합니다.
 - `check-baselines`와 `run --baseline-summary`는 과거 요약에 기록된 설정을 대조하는 선택 기능입니다. `report --baseline-summary`는 선택 CSV까지 읽어 ID·편수·기존 품질 값과 대조합니다. 지정한 원본이 누락되거나 충돌하면 미측정으로 숨기지 않고 거부합니다. 이번 실행의 필수 입력은 아닙니다.
 
 </details>
 
-`calibrate`·`replay`는 현재 입력과의 경로 충돌은 거부하지만, 다른 기존 출력 파일까지 보호하지는 않습니다. 이 보완은 보류 중이므로 Runbook의 `fresh` 검사와 고정 출력 파일명을 사용합니다. 공통 저장 함수가 기존 파일을 원자적으로 교체하는 동작과, 기존 출력 자체를 거부하는 동작은 구분해야 합니다.
+`calibrate`·`replay`를 직접 호출하면 출력 경로를 비어 있는 곳으로 지정합니다. 자동 런처는 새 study 폴더 안에서 고정 출력 경로를 사용하고 `fresh` 검사로 개별 workflow의 기존 결과를 보호합니다.
 
 ## 6. 지표를 읽고 비교하는 방법
 
@@ -258,29 +261,32 @@ net_fn_change = additional_fn - new_tp_in_5
 
 과거 원본을 복구하면 1번은 `runs.join_full`, 2번은 `runs.early_stop`에서 `lm_calls`, `n_gold`, `vs_labels.n_pred`, `vs_labels.{precision,recall,f1}`를 읽습니다. 새 값은 각각 `lm_calls`, `n_positive`, `n_selected`, 품질 필드에 대응합니다. 1번 `join_rows`는 매칭 pair 수라 선택 논문 수와 비교하면 안 됩니다. 선택 수는 `*_semi.csv`의 고유 `_qid`로, 1번은 pair CSV를 투영해서도 계산할 수 있습니다.
 
-과거 1번 가상 순위는 `_qid`별 매칭 라벨의 `reactions.index(reaction)+1` 최솟값입니다. CSV 행 순서를 쓰지 않습니다. 2번은 `early_stop_progress.jsonl`에서 수락한 논문의 `lm_calls`입니다. 현재는 원본이 없어 과거와의 같은-ID 순위 비교를 하지 않습니다.
+1번 가상 순위는 `_qid`별 매칭 라벨의 `reactions.index(reaction)+1` 최솟값입니다. CSV 행 순서를 쓰지 않습니다. 2번은 `early_stop_progress.jsonl`에서 수락한 논문의 `lm_calls`입니다. 새 실측의 원본으로 같은 ID의 순위를 비교할 수 있습니다.
 
 </details>
 
 ### 실행시간
 
-주 지표는 **실험별 필수 단계 전체를 한 번에 잰 외부 wall time**입니다. 3번은 E5 test score→LLM, 4번은 BioLORD test score→LLM, 5번은 **validation score→threshold 보정→자체 test score→pruning·LLM**입니다. 점수 파일을 공유해 시간을 나눠 더하지 않습니다. 공통 파일 다운로드·서버 기동·장치 시험·연결 점검은 사전 단계이며, replay와 report는 실측 후 분석입니다. [시간 확인](NEGATIVE_PRUNING_RUNBOOK.ko.md#시간과-순위-확인)에서 명령·파일명을 확인하세요.
+주 시간 지표는 **test 처리 시간 `test_wall_s`**입니다. 3번은 E5 test 점수 생성부터, 4번과 두 5번은 각자의 BioLORD test 점수 생성부터 판정·저장까지 잽니다. 5번의 `preparation_wall_s`는 두 임계값을 확정하는 공통 준비 시간이며 두 test 외부 타이머 밖에 있습니다. 서버 기동·장치 시험·연결 점검과 다운로드·사후 replay 및 집계도 test 타이머 밖입니다. [시간 확인](NEGATIVE_PRUNING_RUNBOOK.ko.md#시간과-순위-확인)
 
 <details>
-<summary>전체·단계·내부 시간과 재개를 구분하기</summary>
+<summary>구간별 타이머, 단계별 로그와 재개 시 주의점</summary>
 
 | 값 | 측정 범위 |
 |---|---|
-| `실험명_workflow/total_wall_s.txt` | 주 시간. 전체 필수 단계·프로세스·검증·입출력까지 포함하며 status complete·exit 0·새 묶음 완료일 때만 유효 |
-| 각 단계 `*_wall_s.txt` | score·calibrate·run 명령별 외부 시간. 부표이며 주 시간을 다시 합산하는 재료로 쓰지 않음 |
+| 1·2번의 `experiment{1,2}_total_wall_s.txt` | 각 baseline 명령의 시작부터 결과 저장과 종료까지 잰 test 처리 시간 |
+| 3·4번의 `실험명_workflow/total_wall_s.txt`, `experiment5_conservative_workflow/test_wall_s.txt`, `experiment5_retain_95_workflow/test_wall_s.txt` | 각 실측의 test 처리 시간. 프로세스·검증·입출력 포함 |
+| `experiment5_conservative_workflow/preparation_wall_s.txt` | 두 5번에 공통인 BioLORD validation 점수 생성·검증·저장 및 두 임계값 보정·저장 시간 |
+| `comparison.json`의 `first_use_wall_s`·`total_wall_s` | 1~4번은 test 시간, 각 5번은 공통 준비와 해당 test 시간의 합. 두 5번을 합산할 때 공통 준비는 한 번만 셉니다. Replay 시간은 `null`입니다. |
+| 각 단계 `*_wall_s.txt` | score·calibrate·run 명령별 외부 시간. 구간 비용의 세부 내역을 읽는 데 사용합니다. |
 | `embedding_time_s` | 단일 score에서 모델 로딩부터 tokenizer·조각·벡터·유사도 집계까지. 처음 데이터 읽기와 이후 gold 행 구성·입력/tokenizer 해시 계산·JSON 저장·null 로그 제외 |
 | `invocation_time_s` | `run_locked()`의 점수·데이터 읽기부터 검증·정렬·gate·LM 평가·논문별 결과 구성까지. 함수 진입 전 준비와 이후 요약 지표 계산·JSON 저장 제외 |
 | `estimated_embedding_plus_run_time_s` | 기존 test score 내부 시간 + run 내부 시간의 추정값. **5번 validation·보정 비용이 없어 전체 시간이 아님** |
 | 기존 `time_s` | 과거 Full의 청크 합 또는 Early Stopping 실행기 내부 시간. 주 외부 시간과 비교하지 않음 |
 
-실행기는 먼저 새 workflow 폴더를 선점하고 상태를 기록합니다. HUP·INT·TERM이면 측정 작업 그룹에 종료를 전달하고 실패로 기록하며 공유 70B 서버는 유지합니다. SIGKILL·노드 종료로 `running`이 남아도 성공이 아닙니다. 실패·중단·일부 단계 재개는 전체 시간을 미측정으로 표시하며, GNU time에 숫자가 남았다는 이유만으로 채택하지 않습니다. `summary.resumed=false`라도 이미 계산한 score/calibration부터 재개했다면 전체 시간은 복원되지 않습니다. 병렬 논문 시간·shard 합·재개 잔여 시간·완료 재호출 시간도 전체 시간으로 사용하지 않습니다.
+하위 실행기는 새 workflow 폴더에 상태를 기록합니다. HUP·INT·TERM이면 측정 작업 그룹에 종료를 전달하고 실패를 기록합니다. 상위 suite는 자신이 시작한 70B 프로세스도 정리합니다. Workflow 완료와 suite의 실험별 완료 기록을 확인한 뒤 측정값을 사용합니다. 실패·중단·일부 단계 복구 시 타이머 값은 부분 기록으로 보존합니다. 병렬 논문 시간이나 shard를 합한 값은 외부 경과시간과 범위가 다릅니다.
 
-다운로드된 파일·가동된 70B 서비스에서 출발하는 비용입니다. 최초 다운로드나 실제 측정 중 추가 다운로드, 과거와 다른 장비·서버·cache 조건은 별도로 명시합니다. 확인되지 않은 과거 시간은 참고값이고 같은 현재 환경의 3~5번을 주 비교로 사용합니다.
+검증된 오프라인 캐시와 준비된 70B 서버에서 출발하는 비용입니다. 점수 생성 직후의 70B 검사는 해당 구간의 외부 시간에 포함하고, 구간 경계의 검사는 타이머 밖에 둡니다. 같은 suite에서 새로 측정한 1~5번의 `test_wall_s`를 주 비교로 사용합니다.
 
 </details>
 

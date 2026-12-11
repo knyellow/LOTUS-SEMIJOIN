@@ -1,6 +1,8 @@
-# 서버 GPU 임베딩 시간 측정
+# 과거 CPU 실측 분석용 · GPU 단독 임베딩 시간 측정
 
-기존 BioDEX 실험과 같은 설정으로 점수 생성 시간만 잽니다. 서버 AI에게 이 문서를 전달하면 아래 세 조건을 순서대로 각 1회 실행하고 표에 정리할 수 있습니다. 총 3회이며 70B 서버 기동과 LLM 호출은 필요하지 않습니다.
+이 문서는 과거 CPU 실측과 비교할 GPU 단독 시간을 별도로 요청받았을 때 사용합니다. **PR #9의 세 벤치마크 17회 본 실측은 [통합 실행 요청](../SERVER_AI_ALL_BENCHMARKS.ko.md)을 따릅니다.** 본 실측에서는 70B가 GPU에 올라 있는 상태에서 인코더도 GPU로 실행하며 그 시간을 직접 측정합니다.
+
+아래는 과거 BioDEX 입력으로 점수 생성만 세 조건 각 1회 측정하는 별도 절차입니다. 70B 없는 GPU 단독 시간이며, GPU·70B 동시 상주 본 실측 시간과 구분합니다.
 
 | 측정 | 모델 | 대상 |
 | --- | --- | --- |
@@ -65,7 +67,7 @@ measure_score validation_biolord --model biolord --split validation
 | BioLORD test | | | `test_biolord.*`, `test_biolord_wall_s.txt` |
 | BioLORD validation | | | `validation_biolord.*`, `validation_biolord_wall_s.txt` |
 
-전체 시간은 명령 시작부터 JSON 저장과 프로세스 종료까지의 외부 실측입니다. 내부 `embedding_time_s`에는 모델·토크나이저 로딩, 초록 분할, 임베딩, 유사도 계산이 포함됩니다. 세 조건의 값은 점수 생성 단계의 GPU 실측으로 보고합니다. 5번 전체 시간에 GPU 점수 생성 시간을 대입하면 추정값이 됩니다. 보정과 LLM 구간까지 포함한 전체 실측은 별도 실행이 필요합니다.
+표는 점수 생성 명령의 시작부터 JSON 저장과 프로세스 종료까지 잰 값입니다. 내부 `embedding_time_s`에는 모델·토크나이저 로딩, 초록 분할, 임베딩, 유사도 계산이 포함됩니다. 이전 실측의 5번 test 시간을 추정할 때는 전체 시간에서 validation 점수 생성과 임계값 보정을 뺀 후, CPU test 점수 생성 시간만 GPU 단독 시간으로 교체합니다. 정책별 test 처리의 직접 측정은 각 5번 live 실험을 사용합니다. [구간별 시간 확인](NEGATIVE_PRUNING_RUNBOOK.ko.md#시간과-순위-확인)
 
 <details>
 <summary>2026-12-05 서버 실행의 입력·초록 조각 해시</summary>

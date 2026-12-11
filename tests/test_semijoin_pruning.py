@@ -82,9 +82,9 @@ class TestSemijoinPruning(unittest.TestCase):
             },
         }
 
-    def report_fixture(self, root):
+    def report_fixture(self, root, *, timed=False, panel="test"):
         baseline = load_baseline()
-        baseline.REACTION_SET, baseline.REACTION_SETS = "test", {"test": ["A", "B"]}
+        baseline.REACTION_SET, baseline.REACTION_SETS = panel, {panel: ["A", "B"]}
         articles = pd.DataFrame([
             {"_qid": 0, "patient_description": "first", "reactions_list": ["B"]},
             {"_qid": 1, "patient_description": "second", "reactions_list": ["A"]},
@@ -115,9 +115,21 @@ class TestSemijoinPruning(unittest.TestCase):
                     scores["articles"][0]["scores"] = [0.9, 0.1]
                 score_path = root / {3: "e5.json", 4: "bio4.json", 5: "bio5.json"}[experiment]
                 pruning.save_json(score_path, scores)
-                directory = root / f"run{experiment}"
+                name = "experiment5_conservative" if experiment == 5 else f"experiment{experiment}"
+                directory = root / (name if timed else f"run{experiment}")
+                calibration = root / "thresholds.json" if timed and experiment == 5 else None
+                if calibration is not None:
+                    validation_path = root / "validation.json"
+                    first, second, third = scores["articles"]
+                    pruning.save_json(validation_path, {**scores, "split": "validation", "input_sha256": "validation",
+                                                       "articles": [first, {**second, "scores": [0.1, 0.7]}, third]})
+                    pruning.calibrate_file(SimpleNamespace(scores=validation_path, output=calibration))
                 pruning.run(SimpleNamespace(scores=score_path, output_dir=directory, experiment=experiment,
-                                            threshold=0.7 if experiment == 5 else None, calibration=None))
+                                            threshold=0.7 if experiment == 5 and calibration is None else None,
+                                            calibration=calibration, policy="conservative"))
+                if timed:
+                    pruning.save_json(root / f"{name}_workflow" / "status.json",
+                                      {"experiment": experiment, "status": "complete", "exit_code": 0})
                 runs.append((score_path, directory))
         legacy = root / "legacy"
         legacy.mkdir()
@@ -137,11 +149,13 @@ class TestSemijoinPruning(unittest.TestCase):
     def test_report_unifies_all_five_and_replay_without_lm_or_dataset(self):
         with tempfile.TemporaryDirectory() as directory, contextlib.redirect_stdout(io.StringIO()):
             root = Path(directory)
-            baseline, args = self.report_fixture(root)
+            baseline, args = self.report_fixture(root, timed=True, panel="liver")
             source = args.baseline_summary.pop()
             combined = pruning.read_json(source)
             for experiment, method in enumerate(("join_full", "early_stop"), 1):
-                path = root / f"experiment{experiment}" / "summary.json"
+                alias = combined["runs"][method]["model"].rsplit("/", 1)[-1]
+                mode = "full" if experiment == 1 else "early"
+                path = root / f"experiment{experiment}" / alias / "n=3" / f"summary_{mode}.json"
                 pruning.save_json(path, {**combined, "runs": {method: combined["runs"][method]}})
                 shutil.copy(source.parent / f"{method}_semi.csv", path.parent)
                 args.baseline_summary.append(path)
@@ -155,8 +169,41 @@ class TestSemijoinPruning(unittest.TestCase):
                     if method == "early_stop":
                         (summary_path.parent / "early_stop_semi.csv").unlink()
             with patch.dict(sys.modules, {"semijoin_baseline": baseline}):
-                pruning.replay(SimpleNamespace(scores=args.scores, source_dir=root / "run4", threshold=0.7,
+                pruning.replay(SimpleNamespace(scores=args.scores, source_dir=root / "experiment4", threshold=0.7,
                                                calibration=None, output=args.replay[0]))
+                timers = {
+                    "experiment1_total_wall_s.txt": "101.01",
+                    "experiment2_total_wall_s.txt": "72.02",
+                    "experiment3_workflow/total_wall_s.txt": "75.03",
+                    "experiment4_workflow/total_wall_s.txt": "80.04",
+                    "experiment5_conservative_workflow/preparation_wall_s.txt": "10.12",
+                    "experiment5_conservative_workflow/test_wall_s.txt": "66.23",
+                }
+                for name, seconds in timers.items():
+                    path = root / name
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text(seconds + "\n", encoding="utf-8")
+                args.timing_root = root
+                completion = root / "completed_experiments.log"
+                completion.write_text("experiment1 completed\nexperiment2 completed\n", encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "experiment 3 completion"):
+                    pruning.report(args)
+                completion.write_text("".join(f"experiment{i} completed\n" for i in range(1, 6)), encoding="utf-8")
+                original = args.baseline_summary[0]
+                copied = original.parent.parent / "historical_copy"
+                shutil.copytree(original.parent, copied)
+                args.baseline_summary[0] = copied / original.name
+                with self.assertRaisesRegex(ValueError, "same study directory"):
+                    pruning.report(args)
+                args.baseline_summary[0] = original
+                calibration = root / "thresholds.json"
+                original_calibration = calibration.read_bytes()
+                saved = pruning.read_json(calibration)
+                saved["policies"]["conservative"]["threshold"] = 0.1
+                pruning.save_json(calibration, saved)
+                with self.assertRaisesRegex(ValueError, "recorded validation calibration"):
+                    pruning.report(args)
+                calibration.write_bytes(original_calibration)
                 before = {path: path.read_bytes() for path in root.rglob("*") if path.is_file()}
                 # Workstation environment defaults must not replace stored experiment conditions.
                 baseline.LLM_MODEL, baseline.PROMPT = "other-current-model", "other-current-prompt"
@@ -168,6 +215,10 @@ class TestSemijoinPruning(unittest.TestCase):
             self.assertTrue(all(set(row) == set(rows[0]) for row in rows))
             self.assertEqual([row["lm_calls"] for row in rows], [6, 4, 5, 4, 1, 1])
             self.assertEqual([row["n_selected"] for row in rows], [2, 2, 2, 2, 1, 1])
+            self.assertEqual([row["preparation_wall_s"] for row in rows], [0, 0, 0, 0, 10.12, None])
+            self.assertEqual([row["test_wall_s"] for row in rows], [101.01, 72.02, 75.03, 80.04, 66.23, None])
+            self.assertEqual([row["first_use_wall_s"] for row in rows], [101.01, 72.02, 75.03, 80.04, 76.35, None])
+            self.assertEqual([row["total_wall_s"] for row in rows], [row["first_use_wall_s"] for row in rows])
             self.assertEqual(rows[0]["vs_labels"]["f1"], 0.5)
             self.assertEqual(
                 [row["panel_label_rank_precision"] for row in rows],
@@ -203,6 +254,90 @@ class TestSemijoinPruning(unittest.TestCase):
             result = pruning.read_json(args.output)
             self.assertEqual(result["missing_experiments"], [5])
             self.assertEqual(result["results"][-1]["mode"], "replay")
+            self.assertNotIn("test_wall_s", result["results"][-1])
+
+    def test_suite_replay_requires_the_ordering_source_and_its_live_policy(self):
+        with tempfile.TemporaryDirectory() as directory, contextlib.redirect_stdout(io.StringIO()):
+            root = Path(directory)
+            baseline, args = self.report_fixture(root, timed=True, panel="liver")
+            args.require_both_pruning_policies = True
+            calibration = root / "thresholds.json"
+            scores, conservative = args.runs[-1]
+            retain_95 = root / "experiment5_retain_95"
+            with patch.dict(sys.modules, {"semijoin_baseline": baseline}):
+                pruning.run(SimpleNamespace(scores=scores, output_dir=retain_95, experiment=5, threshold=None,
+                                            calibration=calibration, policy="retain_95"))
+                args.runs.append((scores, retain_95))
+                replay = root / "replay.json"
+                wrong = root / "wrong_source.json"
+                replay_args = SimpleNamespace(scores=scores, source_dir=conservative, threshold=None,
+                                              calibration=calibration, policy="retain_95", output=wrong)
+                args.replay = [wrong]
+                pruning.replay(replay_args)
+                with self.assertRaisesRegex(ValueError, "ordering-only live run"):
+                    pruning.report(args)
+                replay_args.scores, replay_args.source_dir = args.runs[1]  # BioLORD ordering (experiment 4).
+                args.replay = [replay]
+                replay_args.output = replay
+                pruning.replay(replay_args)
+                saved = pruning.read_json(replay)
+                summary = saved["summary"]
+                origin = summary["threshold_source"]
+                for changes in ({"threshold": 0.71}, {"threshold_source": {**origin, "policy": "unknown"}},
+                                {"threshold_source": {**origin, "calibration_sha256": "another calibration"}}):
+                    with self.subTest(changes=changes):
+                        pruning.save_json(replay, {**saved, "summary": {**summary, **changes}})
+                        with self.assertRaisesRegex(ValueError, "distinct live pruning policy"):
+                            pruning.report(args)
+                pruning.save_json(replay, saved)
+                args.replay = [replay, replay]
+                with self.assertRaisesRegex(ValueError, "distinct live pruning policy"):
+                    pruning.report(args)
+                args.replay = [replay]
+                pruning.report(args)
+                rows = pruning.read_json(args.output)["results"]
+                self.assertEqual([r["threshold_source"]["policy"] for r in rows if r["mode"] == "replay"],
+                                 ["retain_95"])
+                replay_args.policy = "conservative"
+                replay_args.output = root / "conservative_replay.json"
+                pruning.replay(replay_args)
+                args.replay.append(replay_args.output)
+                args.output = root / "both.json"
+                pruning.report(args)  # The two policies can legitimately have the same numeric cutoff.
+
+    def test_report_rejects_incomplete_or_invalid_timing_artifacts(self):
+        with tempfile.TemporaryDirectory() as directory, contextlib.redirect_stdout(io.StringIO()):
+            root = Path(directory)
+            baseline, args = self.report_fixture(root, timed=True)
+            args.runs = args.runs[-1:]
+            args.baseline_summary = []
+            args.timing_root = root
+            workflow = root / "experiment5_conservative_workflow"
+            (workflow / "preparation_wall_s.txt").write_text("10.12\n", encoding="utf-8")
+            for seconds in (None, "NaN\n", "-1.0\n"):
+                with self.subTest(seconds=seconds):
+                    if seconds is not None:
+                        (workflow / "test_wall_s.txt").write_text(seconds, encoding="utf-8")
+                    with patch.dict(sys.modules, {"semijoin_baseline": baseline}):
+                        with self.assertRaisesRegex(ValueError, "test_wall_s.txt"):
+                            pruning.report(args)
+                    self.assertFalse(args.output.exists())
+            (workflow / "test_wall_s.txt").write_text("66.23\n", encoding="utf-8")
+            pruning.save_json(workflow / "status.json", {"experiment": 5, "status": "failed", "exit_code": 1})
+            with patch.dict(sys.modules, {"semijoin_baseline": baseline}):
+                with self.assertRaisesRegex(ValueError, "completed workflow"):
+                    pruning.report(args)
+            self.assertFalse(args.output.exists())
+            pruning.save_json(workflow / "status.json", {"experiment": 5, "status": "complete", "exit_code": 0})
+            manifest = pruning.read_json(root / "experiment5_conservative" / "manifest.json")
+            row = {"experiment": 5, "mode": "live", "source": str(root / "experiment5_conservative"),
+                   "threshold": manifest["threshold"], "threshold_source": manifest["threshold_source"]}
+            with self.assertRaisesRegex(ValueError, "requires experiment 5 completion"):
+                pruning.add_wall_times([row], root, panel="haematologic")
+            (root / "completed_experiments.log").write_text("experiment5 completed\n", encoding="utf-8")
+            row["threshold_source"] = {"kind": "manual"}
+            with self.assertRaisesRegex(ValueError, "recorded validation calibration"):
+                pruning.add_wall_times([row], root, panel="haematologic")
 
     def test_panel_topk_averages_per_document_scores_and_uses_fixed_precision_denominator(self):
         gold = {0: {1, 7}, 1: {3}}
@@ -516,16 +651,29 @@ class TestSemijoinPruning(unittest.TestCase):
     def test_calibrated_threshold_records_validation_origin(self):
         self.scores["split"] = "validation"
         self.scores["input_sha256"] = "validation-example"
+        self.scores["embedding_device"] = "cuda:0"
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
+            calibration = root / "calibration.json"
             pruning.save_json(root / "scores.json", self.scores)
-            pruning.calibrate_file(SimpleNamespace(scores=root / "scores.json", output=root / "calibration.json"))
-            threshold, source = pruning.threshold_from_args(
-                SimpleNamespace(calibration=root / "calibration.json", policy="conservative"), self.scores
-            )
+            pruning.calibrate_file(SimpleNamespace(scores=root / "scores.json", output=calibration))
+            args = SimpleNamespace(calibration=calibration, policy="conservative")
+            test_scores = {**self.scores, "split": "test", "input_sha256": "test-example"}
+            threshold, source = pruning.threshold_from_args(args, test_scores)
             self.assertEqual(threshold, 0.3)
             self.assertEqual(source["validation_input_sha256"], "validation-example")
             self.assertEqual(source["policy"], "conservative")
+            with self.assertRaisesRegex(ValueError, "same embedding device"):
+                pruning.threshold_from_args(args, {**test_scores, "embedding_device": "cpu"})
+            legacy = pruning.read_json(calibration)
+            self.assertEqual(legacy.pop("embedding_device"), "cuda:0")
+            args.calibration = root / "legacy-calibration.json"
+            pruning.save_json(args.calibration, legacy)
+            self.assertEqual(pruning.threshold_from_args(args, test_scores)[0], threshold)
+            with patch.object(pruning, "load_scores", return_value=test_scores):
+                with self.assertRaisesRegex(ValueError, "recorded embedding device"):
+                    pruning.run_locked(SimpleNamespace(**vars(args), scores=root / "gpu-test.json"),
+                                       benchmark=SimpleNamespace())
             with self.assertRaisesRegex(ValueError, "Output must differ"):
                 pruning.calibrate_file(SimpleNamespace(scores=root / "scores.json", output=root / "scores.json"))
 
@@ -576,6 +724,7 @@ class TestSemijoinPruning(unittest.TestCase):
         )
         baseline.REACTION_SET, baseline.REACTION_SETS = "test", {"test": ["A", "B"]}
         for model in ["e5", "biolord"]:
+            device = "cuda:0" if model == "e5" else "cpu"
             label_texts = [("query: " if model == "e5" else "") + label for label in ["A", "B"]]
 
             def embed(texts):
@@ -589,7 +738,9 @@ class TestSemijoinPruning(unittest.TestCase):
                 )
 
             rm = Mock(side_effect=embed)
-            rm.transformer = Mock(max_seq_length=128, tokenizer=FakeTokenizer(1 if model == "e5" else 2))
+            rm.transformer = Mock(
+                device=device, max_seq_length=128, tokenizer=FakeTokenizer(1 if model == "e5" else 2)
+            )
             rm.transformer.__getitem__ = Mock(
                 return_value=SimpleNamespace(auto_model=SimpleNamespace(config=SimpleNamespace()))
             )
@@ -609,10 +760,11 @@ class TestSemijoinPruning(unittest.TestCase):
                 ), contextlib.redirect_stdout(io.StringIO()) as score_log:
                     pruning.make_scores(
                         SimpleNamespace(
-                            model=model, n_articles=None, split="validation", device="cpu", output=root / "scores.json"
+                            model=model, n_articles=None, split="validation", device=device, output=root / "scores.json"
                         )
                     )
                 scores = pruning.load_scores(root / "scores.json")
+                self.assertEqual(scores["embedding_device"], device)
                 self.assertEqual(score_log.getvalue().strip(), "null_scores=4, affected_articles=2, qids=[1, 2]")
                 self.assertEqual(rm.call_count, 2)
                 self.assertEqual(rm.call_args_list[0].args[0], label_texts)
@@ -624,6 +776,30 @@ class TestSemijoinPruning(unittest.TestCase):
                 # The only gold positive has an invalid embedding: do not invent a cutoff.
                 with self.assertRaisesRegex(ValueError, "finite scores"):
                     pruning.calibrate(scores, 1.0)
+
+    def test_cuda_score_rejects_an_unexpected_model_device_before_embedding(self):
+        baseline = load_baseline()
+        baseline.load_articles = Mock(return_value=pd.DataFrame([{"_qid": 0, "abstract": "example"}]))
+        rm = Mock()
+        backend = Mock(return_value=rm)
+        with tempfile.TemporaryDirectory() as directory, patch.dict(
+            sys.modules,
+            {
+                "semijoin_baseline": baseline,
+                "lotus.models": SimpleNamespace(SentenceTransformersRM=backend),
+                "transformers": SimpleNamespace(AutoTokenizer=Mock()),
+            },
+        ):
+            path = Path(directory) / "scores.json"
+            for actual in ("cpu", "cuda:1"):
+                with self.subTest(actual=actual), self.assertRaisesRegex(ValueError, "requested cuda:0 but loaded on"):
+                    rm.transformer = SimpleNamespace(device=actual)
+                    pruning.make_scores(
+                        SimpleNamespace(model="e5", n_articles=None, split="test", device="cuda:0", output=path)
+                    )
+                backend.assert_called_with(model=pruning.MODELS["e5"], device="cuda:0", normalize_embeddings=True)
+                rm.assert_not_called()
+                self.assertFalse(path.exists())
 
     def test_score_command_preserves_existing_artifact_before_loading_models(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -787,7 +963,7 @@ class TestSemijoinPruning(unittest.TestCase):
                     )
                 )
 
-    @unittest.skipUnless(importlib.util.find_spec("litellm"), "Real LOTUS dependencies are installed in CI.")
+    @unittest.skipUnless(importlib.util.find_spec("litellm"), "Requires installed LOTUS dependencies (litellm).")
     def test_real_lotus_pair_formatting_parsing_and_early_stop(self):
         from lotus.models import LM
         from lotus.types import LMOutput
@@ -966,6 +1142,9 @@ class TestHaematologicInputs(unittest.TestCase):
             gold_sha = pruning.digest([row["gold_matches"] for row in scores["articles"]])
             with patch.dict(verification.GOLD_MATCHES_SHA256, {split: gold_sha}):
                 verification.verify_scores(scores, "biolord", split)
+                verification.verify_scores({**scores, "embedding_device": "cuda:0"}, "biolord", split, device="cuda:0")
+                with self.assertRaisesRegex(ValueError, "device"):
+                    verification.verify_scores(scores, "biolord", split, device="cuda:0")
                 for changed in (
                     {"reactions": baseline.LIVER_REACTIONS},
                     {"embedding_device": "cuda:0"},
@@ -997,7 +1176,9 @@ class TestSemijoinExperimentRunner(unittest.TestCase):
         (self.root / "code_commit.txt").write_bytes(commit)
         (self.root / "settings.sh").write_text(
             'fresh() { for path do test ! -e "$path" || return 1; done; }\n'
-            'preflight() { :; }\ncheck_embedding_context() { :; }\n', encoding="utf-8"
+            'preflight() { :; }\ncheck_embedding_context() { :; }\n'
+            'check_embedding_server() { if [[ "$1" == "${FAIL_SERVER_CHECK:-}" ]]; then return 24; fi; }\n',
+            encoding="utf-8",
         )
         python = self.root / "python"
         python.write_text("""#!/usr/bin/env python3
@@ -1005,14 +1186,22 @@ import json, os, sys, time
 from pathlib import Path
 if sys.argv[1] == "-":
     sys.stdin.read()
+    if len(sys.argv) > 2:
+        print("Verified", Path(sys.argv[2]).name)
     sys.exit(0)
 assert sys.argv[1] == "semijoin_pruning.py"
 root = Path(os.environ["R"])
 command, *args = sys.argv[2:]
+if command == "score" and Path(args[args.index("--output") + 1]).stem.startswith("test_biolord_exp5"):
+    prep_timer = root / "experiment5_conservative_workflow" / "preparation_wall_s.txt"
+    assert float(prep_timer.read_text()) >= 0
+    assert (root / "thresholds.json").is_file()
 if command == os.environ.get("SLEEP_STAGE"):
     (root / "sleeping_group").write_text(str(os.getpgrp()))
 with (root / "calls.jsonl").open("a") as trace:
     trace.write(json.dumps([command, *[arg.removeprefix(str(root) + "/") for arg in args]]) + "\\n")
+with (root / "visibility.jsonl").open("a") as trace:
+    trace.write(json.dumps(os.environ.get("CUDA_VISIBLE_DEVICES")) + "\\n")
 print(command, flush=True)
 if command == os.environ.get("SLEEP_STAGE"):
     time.sleep(0.5)
@@ -1028,7 +1217,8 @@ else:
 """, encoding="utf-8")
         python.chmod(0o755)
         self.env = dict(os.environ, R=str(self.root), BENCHMARK_DIR=str(BENCHMARK), REACTION_SET="liver",
-                        PROMPT="paper", N_ARTICLES="250", EMBED_DEVICE="cpu", EMBED_GPU_UUID="mock",
+                        PROMPT="paper", N_ARTICLES="250", EMBED_DEVICE="cuda:0",
+                        EMBED_GPU_UUID="GPU-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
                         PATH=str(self.root) + os.pathsep + os.environ["PATH"], FAIL_STAGE="", SEMIJOIN_TIMED_CHILD="")
 
     def launch(self, experiment, *args, **settings):
@@ -1044,26 +1234,91 @@ else:
             (4, "experiment4", ["test_biolord_score"]),
             (5, "experiment5_conservative", ["validation_biolord", "calibration", "test_biolord_exp5_score"]),
         ]:
-            result = self.launch(experiment)
+            result = self.launch(experiment, REACTION_SET="haematologic")
             self.assertEqual(result.returncode, 0, result.stderr)
             workflow = self.root / f"{name}_workflow"
             self.assertEqual(pruning.read_json(workflow / "status.json"),
                              {"experiment": experiment, "status": "complete", "exit_code": 0})
-            self.assertGreaterEqual(float((workflow / "total_wall_s.txt").read_text()), 0)
+            if experiment == 5:
+                for phase in ("preparation", "test"):
+                    self.assertGreaterEqual(float((workflow / f"{phase}_wall_s.txt").read_text()), 0)
+                self.assertIn("Verified validation_biolord.json", (workflow / "preparation.log").read_text())
+                self.assertIn("Verified test_biolord_exp5.json", (workflow / "execution.log").read_text())
+                self.assertFalse((workflow / "total_wall_s.txt").exists())
+            else:
+                self.assertGreaterEqual(float((workflow / "total_wall_s.txt").read_text()), 0)
             for stage in [*stages, name]:
                 self.assertGreaterEqual(float((self.root / f"{stage}_wall_s.txt").read_text()), 0)
                 self.assertTrue((self.root / f"{stage}.log").read_text().strip())
         self.assertEqual(self.calls(), [command.split() for command in [
-            "score --model e5 --split test --n-articles 250 --device cpu --output test_e5.json",
+            "score --model e5 --split test --n-articles 250 --device cuda:0 --output test_e5.json",
             "run test_e5.json --experiment 3 --output-dir experiment3",
-            "score --model biolord --split test --n-articles 250 --device cpu --output test_biolord.json",
+            "score --model biolord --split test --n-articles 250 --device cuda:0 --output test_biolord.json",
             "run test_biolord.json --experiment 4 --output-dir experiment4",
-            "score --model biolord --split validation --device cpu --output validation_biolord.json",
+            "score --model biolord --split validation --device cuda:0 --output validation_biolord.json",
             "calibrate validation_biolord.json --output thresholds.json",
-            "score --model biolord --split test --n-articles 250 --device cpu --output test_biolord_exp5.json",
+            "score --model biolord --split test --n-articles 250 --device cuda:0 --output test_biolord_exp5.json",
             "run test_biolord_exp5.json --experiment 5 --calibration thresholds.json --policy conservative "
             "--output-dir experiment5_conservative",
         ]])
+
+    def test_gpu_mask_applies_only_to_validation_and_test_scoring(self):
+        gpu = "GPU-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+        visible = "0,1,2,3"
+        result = self.launch(5, EMBED_DEVICE="cuda:0", EMBED_GPU_UUID=gpu, CUDA_VISIBLE_DEVICES=visible)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        calls = self.calls()
+        self.assertEqual([call[0] for call in calls], ["score", "calibrate", "score", "run"])
+        for call in (calls[0], calls[2]):
+            self.assertEqual(call[call.index("--device") + 1], "cuda:0")
+        visibility = [json.loads(line) for line in (self.root / "visibility.jsonl").read_text().splitlines()]
+        self.assertEqual(visibility, [gpu, visible, gpu, visible])
+
+    def test_retain_95_has_its_own_timed_test_after_shared_preparation(self):
+        self.assertNotEqual(self.launch(5, "retain_95").returncode, 0)
+        self.assertFalse((self.root / "calls.jsonl").exists())
+        result = self.launch(5)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        calibration = (self.root / "thresholds.json").read_bytes()
+
+        result = self.launch(5, "retain_95")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((self.root / "thresholds.json").read_bytes(), calibration)
+        calls = self.calls()
+        self.assertEqual([call[0] for call in calls], ["score", "calibrate", "score", "run", "score", "run"])
+        self.assertEqual(calls[-2][-1], "test_biolord_exp5_retain_95.json")
+        self.assertEqual(calls[-1], [
+            "run", "test_biolord_exp5_retain_95.json", "--experiment", "5", "--calibration", "thresholds.json",
+            "--policy", "retain_95", "--output-dir", "experiment5_retain_95",
+        ])
+        self.assertFalse((self.root / "experiment5_retain_95_workflow" / "preparation_wall_s.txt").exists())
+        calibration = {"policies": {policy: {"threshold": 0.5} for policy in ("conservative", "retain_95")}}
+        pruning.save_json(self.root / "thresholds.json", calibration)
+        rows = [
+            {"experiment": 5, "mode": "live", "threshold": 0.5,
+             "threshold_source": {"kind": "validation_calibration", "policy": policy,
+                                  "calibration_sha256": pruning.digest(calibration)},
+             "source": str(self.root / f"experiment5_{policy}")}
+            for policy in ("conservative", "retain_95")
+        ]
+        timestamps = {"conservative": 42.0, "retain_95": 36.0}
+        for policy, seconds in timestamps.items():
+            (self.root / f"experiment5_{policy}_workflow" / "test_wall_s.txt").write_text(str(seconds), encoding="utf-8")
+        (self.root / "completed_experiments.log").write_text(
+            "experiment5 completed\nexperiment5_retain_95 completed\n", encoding="utf-8"
+        )
+        pruning.add_wall_times(rows, self.root, panel="liver")
+        self.assertEqual([row["test_wall_s"] for row in rows], [42.0, 36.0])
+        self.assertEqual(rows[0]["preparation_wall_s"], rows[1]["preparation_wall_s"])
+
+    def test_live_workflow_rejects_cpu_and_missing_uuid(self):
+        for settings in ({"EMBED_DEVICE": "cpu"}, {"EMBED_GPU_UUID": ""}):
+            with self.subTest(settings=settings):
+                result = self.launch(5, **settings)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("Live experiments require EMBED_DEVICE=cuda:0", result.stderr)
+                self.assertFalse((self.root / "calls.jsonl").exists())
+                self.assertFalse((self.root / "experiment5_conservative_workflow").exists())
 
     def test_failed_calibration_stops_following_stages_and_preserves_files(self):
         self.assertNotEqual(self.launch(3, N_ARTICLES="249").returncode, 0)
@@ -1074,10 +1329,23 @@ else:
         self.assertEqual(pruning.read_json(workflow / "status.json"),
                          {"experiment": 5, "status": "failed", "exit_code": 23})
         self.assertEqual([call[0] for call in self.calls()], ["score", "calibrate"])
+        self.assertTrue((workflow / "preparation_wall_s.txt").is_file())
+        self.assertFalse((workflow / "test_wall_s.txt").exists())
+        self.assertFalse((self.root / "test_biolord_exp5.json").exists())
         before = {path: path.read_bytes() for path in self.root.rglob("*") if path.is_file()}
         for args in [(), ("--timed",)]:
             self.assertNotEqual(self.launch(5, *args).returncode, 0)
             self.assertEqual({path: path.read_bytes() for path in self.root.rglob("*") if path.is_file()}, before)
+
+    def test_stops_before_test_if_70b_disappears_after_preparation(self):
+        result = self.launch(5, FAIL_SERVER_CHECK="experiment5_conservative_after_preparation")
+        self.assertEqual(result.returncode, 24, result.stderr)
+        workflow = self.root / "experiment5_conservative_workflow"
+        self.assertEqual(pruning.read_json(workflow / "status.json"),
+                         {"experiment": 5, "status": "failed", "exit_code": 24})
+        self.assertEqual([call[0] for call in self.calls()], ["score", "calibrate"])
+        self.assertTrue((workflow / "preparation_wall_s.txt").is_file())
+        self.assertFalse((workflow / "test_wall_s.txt").exists())
 
     def test_term_to_launcher_records_failed_workflow(self):
         trace = self.root / "calls.jsonl"
