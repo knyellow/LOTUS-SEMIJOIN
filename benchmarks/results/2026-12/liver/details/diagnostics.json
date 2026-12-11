@@ -1,0 +1,619 @@
+{
+  "schema_version": 1,
+  "panel": "liver",
+  "execution_commit": "37b39f9324b05bbf78ae1bb18d96389548f3902c",
+  "comparison_snapshot": "LOTUS-SEMIJOIN_실험결과/2026-12-05/metrics.json",
+  "method": {
+    "client_warning_scan": "Decode source bytes as UTF-8 with optional BOM. Apply Python str.splitlines(), then count each exact case-sensitive literal per line. Ranges cover every source line including unmatched lines.",
+    "client_marker_literals": [
+      "defaulting to True",
+      "was truncated by the max_tokens limit"
+    ],
+    "client_progress": "One log record per completed 10-document chunk (experiment 1) or evaluated document (experiments 2–5). Sum the logged logical-pair counts. Pruned documents generate no such progress line.",
+    "client_excerpt": "A TSV pairs 1-based source line numbers with the exact decoded content of selected lines. Selection keeps complete chunk/document progress records, including public labels, and numeric/Boolean aggregate lines for lm_calls, n_articles, n_positive, n_pruned, n_selected and resumed. Newlines are normalized to LF. Other lines are omitted. The warning-scan ranges still cover every line.",
+    "server_release": "Count lines with release:, stop processing: n_tokens = <integer>, truncated = <integer>. Independently confirm that every truncated = <integer> occurrence is represented. Count flags other than zero. This is a server slot indicator. The client max_tokens warning has its own counter.",
+    "score_check": "Compare CPU and auxiliary score JSON fields in file order. Count JSON null cells and documents with any null. Compare both counts to the score command log. External seconds come from the wall timer, internal seconds from embedding_time_s.",
+    "scope": "The CSVs reproduce arithmetic from the published projections. Original bytes are needed to independently verify line classification, extraction completeness, original source hashes and runtime identity beyond the captured snapshots."
+  },
+  "live_runs": {
+    "1": {
+      "source": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/baseline/experiment1_join_full.log",
+      "lines": 197,
+      "defaulting_to_true": 0,
+      "output_token_limit": 0,
+      "progress_records": 25,
+      "logical_pair_evaluations": 2500,
+      "trace_prefix": "client/1",
+      "verbatim_excerpt": "client/1_log_excerpt.tsv",
+      "verbatim_source_lines": 27,
+      "status": {
+        "source": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/baseline/experiment1_join_full_status.json",
+        "exit_code": 0
+      },
+      "resume": {
+        "source": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/collection/run_index.csv",
+        "collection_reported_resumed": false,
+        "direct_boolean_in_baseline_summary": null
+      }
+    },
+    "2": {
+      "source": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/baseline/experiment2_early_stop.log",
+      "lines": 3100,
+      "defaulting_to_true": 0,
+      "output_token_limit": 0,
+      "progress_records": 250,
+      "logical_pair_evaluations": 1855,
+      "trace_prefix": "client/2",
+      "verbatim_excerpt": "client/2_log_excerpt.tsv",
+      "verbatim_source_lines": 252,
+      "status": {
+        "source": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/baseline/experiment2_early_stop_status.json",
+        "exit_code": 0
+      },
+      "resume": {
+        "source": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/collection/run_index.csv",
+        "collection_reported_resumed": false,
+        "direct_boolean_in_baseline_summary": null
+      }
+    },
+    "3": {
+      "source": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/experiment3.log",
+      "lines": 3258,
+      "defaulting_to_true": 0,
+      "output_token_limit": 0,
+      "progress_records": 250,
+      "logical_pair_evaluations": 1951,
+      "trace_prefix": "client/3",
+      "verbatim_excerpt": "client/3_log_excerpt.tsv",
+      "verbatim_source_lines": 256,
+      "resume": {
+        "summary": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/experiment3/summary.json",
+        "resumed": false
+      },
+      "status": {
+        "source": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/experiment3_workflow/status.json",
+        "exit_code": 0
+      }
+    },
+    "4": {
+      "source": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/experiment4.log",
+      "lines": 3296,
+      "defaulting_to_true": 0,
+      "output_token_limit": 0,
+      "progress_records": 250,
+      "logical_pair_evaluations": 1960,
+      "trace_prefix": "client/4",
+      "verbatim_excerpt": "client/4_log_excerpt.tsv",
+      "verbatim_source_lines": 256,
+      "resume": {
+        "summary": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/experiment4/summary.json",
+        "resumed": false
+      },
+      "status": {
+        "source": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/experiment4_workflow/status.json",
+        "exit_code": 0
+      }
+    },
+    "5": {
+      "source": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/experiment5_conservative.log",
+      "lines": 3227,
+      "defaulting_to_true": 0,
+      "output_token_limit": 0,
+      "progress_records": 241,
+      "logical_pair_evaluations": 1876,
+      "trace_prefix": "client/5",
+      "verbatim_excerpt": "client/5_log_excerpt.tsv",
+      "verbatim_source_lines": 247,
+      "resume": {
+        "summary": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/experiment5_conservative/summary.json",
+        "resumed": false
+      },
+      "status": {
+        "source": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/experiment5_conservative_workflow/status.json",
+        "exit_code": 0
+      }
+    }
+  },
+  "server_logs": {
+    "initial_launch": {
+      "source": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/llama-server/server_20261205T044311Z.log",
+      "lines": 12,
+      "release_events": 0,
+      "truncated_nonzero": 0,
+      "trace": "server/initial_launch_releases.csv",
+      "releases_by_launcher_window": {},
+      "launch_source": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/llama-server/launch_20261205T044311Z.txt",
+      "launch_utc": "2026-12-05T04:43:11+00:00"
+    },
+    "shared_run_server": {
+      "source": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/llama-server/server_20261205T044504Z.log",
+      "lines": 90346,
+      "release_events": 10148,
+      "truncated_nonzero": 0,
+      "trace": "server/shared_run_server_releases.csv",
+      "releases_by_launcher_window": {
+        "outside": 3,
+        "3": 1952,
+        "4": 1961,
+        "5": 1877,
+        "1": 2500,
+        "2": 1855
+      },
+      "launch_source": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/llama-server/launch_20261205T044504Z.txt",
+      "launch_utc": "2026-12-05T04:45:04+00:00"
+    }
+  },
+  "score_checks": [
+    {
+      "stage": "test_3_v100",
+      "cpu_scores": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/test_e5.json",
+      "aux_scores": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/04_gpu_embedding_timing.tar.gz!04_gpu_embedding_timing/gpu_score_timing_3lcXFi/test_e5.json",
+      "cpu_device": "cpu",
+      "aux_device": "cuda:0",
+      "input_sha256": "99d513bb00a15beae699300cd3b010c10de521f6339a9ed7f4af22f19ce8ce47",
+      "chunks_sha256": "90aa22708f9a3ac0ec5c620265c3ef38df187cca22eaa161da1684eb04df3d87",
+      "matched_scorer_split_labels_qid_gold_and_chunk_counts": true,
+      "documents": 250,
+      "cpu_score_log": {
+        "source": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/test_e5_score.log",
+        "values": 2500,
+        "null_scores": 0,
+        "affected_articles": 0
+      },
+      "aux_score_log": {
+        "source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/04_gpu_embedding_timing.tar.gz!04_gpu_embedding_timing/gpu_score_timing_3lcXFi/test_e5.log",
+        "values": 2500,
+        "null_scores": 0,
+        "affected_articles": 0
+      },
+      "cpu_external_timer": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/test_e5_score_wall_s.txt",
+      "cpu_external_s": 32.12,
+      "aux_external_timer": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/04_gpu_embedding_timing.tar.gz!04_gpu_embedding_timing/gpu_score_timing_3lcXFi/test_e5_wall_s.txt",
+      "aux_external_s": 22.43,
+      "cpu_internal_s": 23.37788730200009,
+      "aux_internal_s": 11.304350239000001
+    },
+    {
+      "stage": "validation_v100",
+      "cpu_scores": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/validation_biolord.json",
+      "aux_scores": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/04_gpu_embedding_timing.tar.gz!04_gpu_embedding_timing/gpu_score_timing_3lcXFi/validation_biolord.json",
+      "cpu_device": "cpu",
+      "aux_device": "cuda:0",
+      "input_sha256": "18055c2fb311a5a5fd06343dfc4a3865cfea245862448bc3470e964406d3be95",
+      "chunks_sha256": "044a4605a6e7f18611fa47b2805488ae22bce7743175924c663cc2ba7b33eeea",
+      "matched_scorer_split_labels_qid_gold_and_chunk_counts": true,
+      "documents": 2886,
+      "cpu_score_log": {
+        "source": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/validation_biolord.log",
+        "values": 28860,
+        "null_scores": 0,
+        "affected_articles": 0
+      },
+      "aux_score_log": {
+        "source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/04_gpu_embedding_timing.tar.gz!04_gpu_embedding_timing/gpu_score_timing_3lcXFi/validation_biolord.log",
+        "values": 28860,
+        "null_scores": 0,
+        "affected_articles": 0
+      },
+      "cpu_external_timer": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/validation_biolord_wall_s.txt",
+      "cpu_external_s": 252.08,
+      "aux_external_timer": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/04_gpu_embedding_timing.tar.gz!04_gpu_embedding_timing/gpu_score_timing_3lcXFi/validation_biolord_wall_s.txt",
+      "aux_external_s": 72.03,
+      "cpu_internal_s": 242.7531869479999,
+      "aux_internal_s": 62.567239121
+    },
+    {
+      "stage": "test_4_v100",
+      "cpu_scores": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/test_biolord.json",
+      "aux_scores": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/04_gpu_embedding_timing.tar.gz!04_gpu_embedding_timing/gpu_score_timing_3lcXFi/test_biolord.json",
+      "cpu_device": "cpu",
+      "aux_device": "cuda:0",
+      "input_sha256": "99d513bb00a15beae699300cd3b010c10de521f6339a9ed7f4af22f19ce8ce47",
+      "chunks_sha256": "90aa22708f9a3ac0ec5c620265c3ef38df187cca22eaa161da1684eb04df3d87",
+      "matched_scorer_split_labels_qid_gold_and_chunk_counts": true,
+      "documents": 250,
+      "cpu_score_log": {
+        "source": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/test_biolord_score.log",
+        "values": 2500,
+        "null_scores": 0,
+        "affected_articles": 0
+      },
+      "aux_score_log": {
+        "source": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/04_gpu_embedding_timing.tar.gz!04_gpu_embedding_timing/gpu_score_timing_3lcXFi/test_biolord.log",
+        "values": 2500,
+        "null_scores": 0,
+        "affected_articles": 0
+      },
+      "cpu_external_timer": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/test_biolord_score_wall_s.txt",
+      "cpu_external_s": 32.27,
+      "aux_external_timer": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/04_gpu_embedding_timing.tar.gz!04_gpu_embedding_timing/gpu_score_timing_3lcXFi/test_biolord_wall_s.txt",
+      "aux_external_s": 20.35,
+      "cpu_internal_s": 23.12414059999992,
+      "aux_internal_s": 11.284696473000011
+    },
+    {
+      "stage": "test_3_rtx4060",
+      "cpu_scores": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/test_e5.json",
+      "aux_scores": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/local_gpu_score_benchmark/results_cuda_20261207_000939/e5_test.json",
+      "cpu_device": "cpu",
+      "aux_device": "cuda",
+      "input_sha256": "99d513bb00a15beae699300cd3b010c10de521f6339a9ed7f4af22f19ce8ce47",
+      "chunks_sha256": "90aa22708f9a3ac0ec5c620265c3ef38df187cca22eaa161da1684eb04df3d87",
+      "matched_scorer_split_labels_qid_gold_and_chunk_counts": true,
+      "documents": 250,
+      "cpu_score_log": {
+        "source": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/test_e5_score.log",
+        "values": 2500,
+        "null_scores": 0,
+        "affected_articles": 0
+      },
+      "aux_score_log": {
+        "source": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/local_gpu_score_benchmark/results_cuda_20261207_000939/e5_test.log",
+        "values": 2500,
+        "null_scores": 0,
+        "affected_articles": 0
+      },
+      "cpu_external_timer": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/test_e5_score_wall_s.txt",
+      "cpu_external_s": 32.12,
+      "aux_external_timer": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/local_gpu_score_benchmark/results_cuda_20261207_000939/timings.json",
+      "aux_external_s": 14.598,
+      "cpu_internal_s": 23.37788730200009,
+      "aux_internal_s": 4.711405000009108
+    },
+    {
+      "stage": "validation_rtx4060",
+      "cpu_scores": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/validation_biolord.json",
+      "aux_scores": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/local_gpu_score_benchmark/results_cuda_20261207_000939/biolord_validation.json",
+      "cpu_device": "cpu",
+      "aux_device": "cuda",
+      "input_sha256": "18055c2fb311a5a5fd06343dfc4a3865cfea245862448bc3470e964406d3be95",
+      "chunks_sha256": "044a4605a6e7f18611fa47b2805488ae22bce7743175924c663cc2ba7b33eeea",
+      "matched_scorer_split_labels_qid_gold_and_chunk_counts": true,
+      "documents": 2886,
+      "cpu_score_log": {
+        "source": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/validation_biolord.log",
+        "values": 28860,
+        "null_scores": 0,
+        "affected_articles": 0
+      },
+      "aux_score_log": {
+        "source": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/local_gpu_score_benchmark/results_cuda_20261207_000939/biolord_validation.log",
+        "values": 28860,
+        "null_scores": 0,
+        "affected_articles": 0
+      },
+      "cpu_external_timer": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/validation_biolord_wall_s.txt",
+      "cpu_external_s": 252.08,
+      "aux_external_timer": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/local_gpu_score_benchmark/results_cuda_20261207_000939/timings.json",
+      "aux_external_s": 54.274,
+      "cpu_internal_s": 242.7531869479999,
+      "aux_internal_s": 48.60436130000744
+    },
+    {
+      "stage": "test_4_rtx4060",
+      "cpu_scores": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/test_biolord.json",
+      "aux_scores": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/local_gpu_score_benchmark/results_cuda_20261207_000939/biolord_test.json",
+      "cpu_device": "cpu",
+      "aux_device": "cuda",
+      "input_sha256": "99d513bb00a15beae699300cd3b010c10de521f6339a9ed7f4af22f19ce8ce47",
+      "chunks_sha256": "90aa22708f9a3ac0ec5c620265c3ef38df187cca22eaa161da1684eb04df3d87",
+      "matched_scorer_split_labels_qid_gold_and_chunk_counts": true,
+      "documents": 250,
+      "cpu_score_log": {
+        "source": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/test_biolord_score.log",
+        "values": 2500,
+        "null_scores": 0,
+        "affected_articles": 0
+      },
+      "aux_score_log": {
+        "source": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/local_gpu_score_benchmark/results_cuda_20261207_000939/biolord_test.log",
+        "values": 2500,
+        "null_scores": 0,
+        "affected_articles": 0
+      },
+      "cpu_external_timer": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/test_biolord_score_wall_s.txt",
+      "cpu_external_s": 32.27,
+      "aux_external_timer": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/local_gpu_score_benchmark/results_cuda_20261207_000939/timings.json",
+      "aux_external_s": 10.43,
+      "cpu_internal_s": 23.12414059999992,
+      "aux_internal_s": 4.726829899998847
+    }
+  ],
+  "device": {
+    "main": {
+      "server_process_snapshot": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/llm_gpu_processes.txt",
+      "inventory": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/gpu.txt",
+      "gpus_with_llama_server": 4,
+      "model": "Tesla V100-SXM2-16GB",
+      "embedding_choice": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/embedding-choice.json",
+      "embedding_device": "cpu"
+    },
+    "v100_aux": {
+      "before_snapshot": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/04_gpu_embedding_timing.tar.gz!04_gpu_embedding_timing/gpu_score_timing_3lcXFi/nvidia-smi_before.txt",
+      "reported_no_running_gpu_processes_before_scoring": true,
+      "inventory": "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/04_gpu_embedding_timing.tar.gz!04_gpu_embedding_timing/gpu_score_timing_3lcXFi/gpu.csv",
+      "model": "Tesla V100-SXM2-16GB",
+      "scope": "score only"
+    }
+  },
+  "completion": {
+    "run_index": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/collection/run_index.csv",
+    "launcher_windows_utc": {
+      "1": [
+        "2026-12-05T11:41:31Z",
+        "2026-12-05T13:42:42Z"
+      ],
+      "2": [
+        "2026-12-05T13:42:42Z",
+        "2026-12-05T14:15:00Z"
+      ],
+      "3": [
+        "2026-12-05T04:52:19Z",
+        "2026-12-05T05:28:52Z"
+      ],
+      "4": [
+        "2026-12-05T05:29:12Z",
+        "2026-12-05T06:06:36Z"
+      ],
+      "5": [
+        "2026-12-05T06:07:02Z",
+        "2026-12-05T06:47:25Z"
+      ]
+    }
+  },
+  "server_reconciliation": {
+    "summary_source": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/collection/COLLECTION_REPORT.md",
+    "logical_pair_evaluations": 10142,
+    "collection_report_preflights_for_proxy_suite": 5,
+    "collection_report_preflights_for_baselines": 1,
+    "successful_preflight_log_sources": [
+      "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/baseline/preflight.log",
+      "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/experiment3_preflight.log",
+      "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/experiment4_preflight.log",
+      "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/experiment5_conservative_preflight.log"
+    ],
+    "interpretation": "The collection report accounts for six extra requests. Add elapsed minutes.seconds.milliseconds.microseconds to the recorded launch UTC and use half-open launcher windows. Launch stamps have whole-second resolution. The release lines do not identify experiments or request purposes."
+  },
+  "baseline_input_limit": "Baseline runs 1 and 2 have no saved input hash. Direct CPU/GPU score-file comparisons below cover only the embedding stages.",
+  "exp5_timing_proxy": {
+    "cpu_test_5": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/test_biolord_exp5.json",
+    "cpu_test_5_log": "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/test_biolord_exp5_score.log",
+    "cpu_test_5_and_4_equal_except_embedding_time_s": true,
+    "dedicated_aux_test_5_measurement": null,
+    "substitute_aux_stage": "test_4"
+  },
+  "sources": {
+    "LOTUS-SEMIJOIN_실험결과/2026-12-05/metrics.json": {
+      "bytes": 23850,
+      "sha256": "46f92ed6443a54c24dbc2b6fd87fef116b52178551d55f888a50cbe57f3f2afa"
+    },
+    "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/code_commit.txt": {
+      "bytes": 41,
+      "sha256": "b7ea2dbcc487c14f6b328b9dd5d3aca304b53b18cd49ab443d882adca28d013c"
+    },
+    "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/collection/run_index.csv": {
+      "bytes": 4253,
+      "sha256": "b5278ab2fd4b58943f5e3d3d74a67137026ba2c8140fad1bb2254d346c8743dd"
+    },
+    "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/baseline/experiment1_join_full.log": {
+      "bytes": 12953,
+      "sha256": "56815d6c1e966320173206894e39ecf5a006bdb677cf18650e3b5167a33e559d"
+    },
+    "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/baseline/experiment1_join_full_status.json": {
+      "bytes": 45,
+      "sha256": "fdb5bd1c9a8453474117b953f99d43647c47383e127c8058ceae6772337c1929"
+    },
+    "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/baseline/experiment2_early_stop.log": {
+      "bytes": 295290,
+      "sha256": "6559add4a48f4cd6d6c7b155aecde727e6c797419d315001f82daeee814c1255"
+    },
+    "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/baseline/experiment2_early_stop_status.json": {
+      "bytes": 46,
+      "sha256": "afd0734253f56edf2292f784e8073a67004f7ca5bfd79fc8e8983d1101fe1f72"
+    },
+    "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/experiment3.log": {
+      "bytes": 311302,
+      "sha256": "7c6c4aaef760c7bf5f8396f21f808bde6512c9f2d5ead05f48705876e032860f"
+    },
+    "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/experiment3/summary.json": {
+      "bytes": 656,
+      "sha256": "fd8e7a9ae8030a05d65f13a5f4177477976746922941ed0cb9cdbc297dc74f80"
+    },
+    "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/experiment3_workflow/status.json": {
+      "bytes": 51,
+      "sha256": "2a2e9c062c7da727a2f8a5cde08e2a888f4f8998d58e1267564d3640e25cd7fc"
+    },
+    "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/experiment4.log": {
+      "bytes": 315137,
+      "sha256": "da252c6f68f5f315eff02a9716518027e6d526cd92fb7caa86d7dc8f7dca1d3e"
+    },
+    "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/experiment4/summary.json": {
+      "bytes": 664,
+      "sha256": "622885de6520fe298cac9a692e06df3a9c96e60e9f8e8bbb89922a85e8e52b30"
+    },
+    "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/experiment4_workflow/status.json": {
+      "bytes": 51,
+      "sha256": "1df432fb8e96c18190ad4b1dcbab6b0c109ce43431c734f16cdf09684abd1c25"
+    },
+    "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/experiment5_conservative.log": {
+      "bytes": 308698,
+      "sha256": "e9460d6a909e06c6c5b64e4c7efb6230c92c5990fbfc0e76d480f8b037b87dff"
+    },
+    "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/experiment5_conservative/summary.json": {
+      "bytes": 680,
+      "sha256": "9ccecc027bde5a4e272edef5ee15a8194e5d69334a94f611151251ac428a41ab"
+    },
+    "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/experiment5_conservative_workflow/status.json": {
+      "bytes": 51,
+      "sha256": "574cf34af1add6cb475c2567ed39c985d1227dff0d1bcd7f990fac14049b2645"
+    },
+    "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/llama-server/launch_20261205T044311Z.txt": {
+      "bytes": 554,
+      "sha256": "1e222a15e6b13b17def75720334d7491967120fc652dc007ffceaec539588f68"
+    },
+    "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/llama-server/server_20261205T044311Z.log": {
+      "bytes": 985,
+      "sha256": "38536bfc0149b6352664e8aa2e51a3efeaa94fcd35fcbb270a0e7630030a24cb"
+    },
+    "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/llama-server/launch_20261205T044504Z.txt": {
+      "bytes": 455,
+      "sha256": "7c4d0a4c81346b1de38956382676bba41bf41ecd51cfd7a62d928507d91e25be"
+    },
+    "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/llama-server/server_20261205T044504Z.log": {
+      "bytes": 10847004,
+      "sha256": "3316363e62e0f0ccdbf594a8a51374b9c765bafe16f9a09b19659ba82ed8a79d"
+    },
+    "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/collection/COLLECTION_REPORT.md": {
+      "bytes": 18081,
+      "sha256": "c73175a3f3f6c99839936a4f7c4efdc5238514e98c3387aac02029f961e586bc"
+    },
+    "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/baseline/preflight.log": {
+      "bytes": 257,
+      "sha256": "41bf6ad73363a6c0c019960a4487954ba06985b3cd02311bfdfdfeeadd20b85e"
+    },
+    "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/experiment3_preflight.log": {
+      "bytes": 257,
+      "sha256": "41bf6ad73363a6c0c019960a4487954ba06985b3cd02311bfdfdfeeadd20b85e"
+    },
+    "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/experiment4_preflight.log": {
+      "bytes": 257,
+      "sha256": "41bf6ad73363a6c0c019960a4487954ba06985b3cd02311bfdfdfeeadd20b85e"
+    },
+    "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/experiment5_conservative_preflight.log": {
+      "bytes": 257,
+      "sha256": "41bf6ad73363a6c0c019960a4487954ba06985b3cd02311bfdfdfeeadd20b85e"
+    },
+    "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/llm_gpu_processes.txt": {
+      "bytes": 3158,
+      "sha256": "5b8af51c7d482121fb82a9feed2f6dff20cf76de65bd7e87100af48afbc0cdce"
+    },
+    "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/gpu.txt": {
+      "bytes": 308,
+      "sha256": "08fdff9fb84aab765f756b3959ff79fcd785bd741dd7379c96bc594f59340209"
+    },
+    "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/embedding-choice.json": {
+      "bytes": 216,
+      "sha256": "3267d73b9cbf1be26c879b1e1bda5aceaaa4105f45881fe9066d7fc46654f771"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/04_gpu_embedding_timing.tar.gz!04_gpu_embedding_timing/gpu_score_timing_3lcXFi/nvidia-smi_before.txt": {
+      "bytes": 2793,
+      "sha256": "f433c0fd9e7463972fc988fd99d6c403889367936c1ae59063bc86c6a5beef86"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/04_gpu_embedding_timing.tar.gz!04_gpu_embedding_timing/gpu_score_timing_3lcXFi/gpu.csv": {
+      "bytes": 199,
+      "sha256": "62cbfb56f73280014410c73842d90d3e9bc929c5034765e70119d0a35a56ed65"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/04_gpu_embedding_timing.tar.gz!04_gpu_embedding_timing/gpu_score_timing_3lcXFi/test_e5.json": {
+      "bytes": 97089,
+      "sha256": "940eb1fcc7374b19b87fd934e73f070fde283ad601875edde325c56080da5083"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/04_gpu_embedding_timing.tar.gz!04_gpu_embedding_timing/gpu_score_timing_3lcXFi/test_e5.log": {
+      "bytes": 1840,
+      "sha256": "73f045988d31f387e5ba4105ca5845a508505428c07b017c054dfee230ef775b"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/04_gpu_embedding_timing.tar.gz!04_gpu_embedding_timing/gpu_score_timing_3lcXFi/test_e5_wall_s.txt": {
+      "bytes": 6,
+      "sha256": "1a2114c53e143ac2ba955435e5fb4f16e3f93a708b2afcfa7adf7fc4f14b493d"
+    },
+    "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/test_e5.json": {
+      "bytes": 97072,
+      "sha256": "0a3763a211977d723874b865464d20395ead231224136b0a2892ecdb6e8cad4d"
+    },
+    "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/test_e5_score_wall_s.txt": {
+      "bytes": 6,
+      "sha256": "75694d69237c1f5b882bd2f721902867a3b1230913961feb9e3fa8977f6fbe62"
+    },
+    "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/test_e5_score.log": {
+      "bytes": 1054,
+      "sha256": "c75121ff095650b9bf36efc18ae807497d0483f9792eaa0854f05ce53beca27d"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/04_gpu_embedding_timing.tar.gz!04_gpu_embedding_timing/gpu_score_timing_3lcXFi/validation_biolord.json": {
+      "bytes": 1140662,
+      "sha256": "8f347cd044e891a32d851a45351c0b28dd74303e253436e6a463fd68252f5c81"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/04_gpu_embedding_timing.tar.gz!04_gpu_embedding_timing/gpu_score_timing_3lcXFi/validation_biolord.log": {
+      "bytes": 8820,
+      "sha256": "b497e4fea1b722407dc83bb3c0273eaf7a64aaabd53507a3b0b80bd06c00dcc5"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/04_gpu_embedding_timing.tar.gz!04_gpu_embedding_timing/gpu_score_timing_3lcXFi/validation_biolord_wall_s.txt": {
+      "bytes": 6,
+      "sha256": "7e9fe16d6cba1d87ff37ac404ff1299f5341abb3aa9d19ef684d4db9561c10fd"
+    },
+    "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/validation_biolord.json": {
+      "bytes": 1140644,
+      "sha256": "08a976b187800c2209cbcc1f000c477e91bbaa604ec8aee078e37173b3daafd7"
+    },
+    "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/validation_biolord_wall_s.txt": {
+      "bytes": 7,
+      "sha256": "bca4b8bcbbc9431ec2235ba519167ef1705d5a5f328cd3bd1d77983eba78f54c"
+    },
+    "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/validation_biolord.log": {
+      "bytes": 8036,
+      "sha256": "866761e667b9f888aba08763a1882865a3337cb6311e35e818e4caaefc254350"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/04_gpu_embedding_timing.tar.gz!04_gpu_embedding_timing/gpu_score_timing_3lcXFi/test_biolord.json": {
+      "bytes": 99737,
+      "sha256": "b8c06d4696e5ae533bb2651b566fc3e349c142810419565d9887a2e878ebd89e"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/04_gpu_embedding_timing.tar.gz!04_gpu_embedding_timing/gpu_score_timing_3lcXFi/test_biolord.log": {
+      "bytes": 1846,
+      "sha256": "cad6c6ad5a49ba10d39ca3f8c3723b52b43811b78dc7441c6842f104dff0bf8b"
+    },
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/04_gpu_embedding_timing.tar.gz!04_gpu_embedding_timing/gpu_score_timing_3lcXFi/test_biolord_wall_s.txt": {
+      "bytes": 6,
+      "sha256": "611dbfcb368b12ae7a73898b3f748a8444f789c33e3283d4e096fcd25c084baa"
+    },
+    "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/test_biolord.json": {
+      "bytes": 99821,
+      "sha256": "d5b73746d002338f3de3ac6e331cc9b08e974cecd7810230fa644fa9f3e23f2d"
+    },
+    "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/test_biolord_score_wall_s.txt": {
+      "bytes": 6,
+      "sha256": "74caa11a6b32b45f899f840514f2ef358094f4c227d4c4b474c4f77411f3d5d4"
+    },
+    "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/test_biolord_score.log": {
+      "bytes": 1060,
+      "sha256": "45397985582ec7195a1bbf1e3816c4e5d3891385d79ae304bd7c2db2246d5d08"
+    },
+    "LOTUS-SEMIJOIN_실험결과_20261206/analysis/local_gpu_score_benchmark/results_cuda_20261207_000939/e5_test.json": {
+      "bytes": 101389,
+      "sha256": "816b43788721b0cd932dc97702c9ecadc72b827262a6529f388c5f675b382757"
+    },
+    "LOTUS-SEMIJOIN_실험결과_20261206/analysis/local_gpu_score_benchmark/results_cuda_20261207_000939/e5_test.log": {
+      "bytes": 833,
+      "sha256": "3cad3b27f29ff8dbfa58ad874c651ace4bcdadc9af9b8e42b037fc19854e8eea"
+    },
+    "LOTUS-SEMIJOIN_실험결과_20261206/analysis/local_gpu_score_benchmark/results_cuda_20261207_000939/timings.json": {
+      "bytes": 1095,
+      "sha256": "1ff26b2a66cd8772a221780fa44134ec24e66ea362f1b879732745998ad44b59"
+    },
+    "LOTUS-SEMIJOIN_실험결과_20261206/analysis/local_gpu_score_benchmark/results_cuda_20261207_000939/biolord_validation.json": {
+      "bytes": 1189901,
+      "sha256": "3995a8283f2ae24a91901d5b94bb6efb50c378388d2bb84eee22d05b796f3791"
+    },
+    "LOTUS-SEMIJOIN_실험결과_20261206/analysis/local_gpu_score_benchmark/results_cuda_20261207_000939/biolord_validation.log": {
+      "bytes": 6675,
+      "sha256": "8faad78fa70368bcec5094738535219bd2a30252a69373f76bc933bb7ae5cd74"
+    },
+    "LOTUS-SEMIJOIN_실험결과_20261206/analysis/local_gpu_score_benchmark/results_cuda_20261207_000939/biolord_test.json": {
+      "bytes": 104118,
+      "sha256": "43b65b8a6c49b16763e2762c36fa89462864328283d127136c11b6d1ed6f874e"
+    },
+    "LOTUS-SEMIJOIN_실험결과_20261206/analysis/local_gpu_score_benchmark/results_cuda_20261207_000939/biolord_test.log": {
+      "bytes": 833,
+      "sha256": "fce5df43df16444325097af49f3a2fa208bd0bb59d73ce2a24562234ac0cc259"
+    },
+    "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/test_biolord_exp5.json": {
+      "bytes": 99821,
+      "sha256": "8e32987027dd9bd5a8f119d080587f89083e8dfe7a769721713580d2371f33ac"
+    },
+    "LOTUS-SEMIJOIN_실험결과_20261206/analysis/inputs/proxy/test_biolord_exp5_score.log": {
+      "bytes": 1060,
+      "sha256": "cc1290966293550d8aef0a8d8922c9c1ff1e33be768c963e099941b67a65422c"
+    }
+  },
+  "source_archives_sha256": {
+    "LOTUS-SEMIJOIN_실험결과/2026-12-08/raw/04_gpu_embedding_timing.tar.gz": "e7a096c77e17b8cd5e818356d84972f3b4fbaa36210ed05e6f76bca393e812b3"
+  },
+  "diagnostic_traces_zip_sha256": "b0e38025a557be3b26550a03517ff1f721427ca1e916696da709e33ae2242bd9"
+}

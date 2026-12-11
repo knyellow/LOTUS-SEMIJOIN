@@ -1,0 +1,18 @@
+{
+  "e5_test.json": {
+    "bytes": 101389,
+    "sha256": "816b43788721b0cd932dc97702c9ecadc72b827262a6529f388c5f675b382757"
+  },
+  "biolord_test.json": {
+    "bytes": 104118,
+    "sha256": "43b65b8a6c49b16763e2762c36fa89462864328283d127136c11b6d1ed6f874e"
+  },
+  "biolord_validation.json": {
+    "bytes": 1189901,
+    "sha256": "3995a8283f2ae24a91901d5b94bb6efb50c378388d2bb84eee22d05b796f3791"
+  },
+  "comparison_with_server.json": {
+    "bytes": 900,
+    "sha256": "4bd5d25af3626f827ce657b162744c103592f0297f5f343a582c9257f8be2cb0"
+  }
+}

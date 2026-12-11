@@ -161,6 +161,7 @@ For more, you can checkout the official [docs](https://lotus-ai.readthedocs.io/e
 | [서버 실행 절차](benchmarks/biodex/NEGATIVE_PRUNING_RUNBOOK.ko.md) | 준비·실행·집계·시간 확인·중단 시 처리 |
 | [코드와 설계 설명](benchmarks/biodex/NEGATIVE_PRUNING_GUIDE.ko.md) | 구현 흐름, 선택 이유, 지표 해석 |
 | [기존 70B 기록](benchmarks/biodex/HISTORICAL_70B_RESULTS.ko.md) | 과거 1·2번 수치의 출처와 비교 한계 |
+| [12월 벤치마크별 실험 결과](benchmarks/results/2026-12/) | 각 벤치마크 폴더의 결과표, 문서별 원본 판정, 측정 시간과 검증 방법 |
 
 ## Community
 Join us on [Discord][#discord] to ask questions and share what you're building.
