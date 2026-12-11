@@ -45,9 +45,12 @@ def completion_server(responder):
             thread.join()
 
 
-def completion(content, logprobs=None):
+def completion(content, logprobs=None, finish_reason="stop"):
     return {
-        "choices": [{"message": {"role": "assistant", "content": content}, "logprobs": logprobs}],
+        "choices": [{
+            "message": {"role": "assistant", "content": content},
+            "logprobs": logprobs, "finish_reason": finish_reason,
+        }],
         "usage": {"prompt_tokens": 14, "completion_tokens": 1},
     }
 
@@ -119,8 +122,129 @@ class TestFDJLlama(unittest.TestCase):
             )[0]
         self.assertEqual(json.loads(response.choices[0].message.content), {"output": ["finding"]})
         response_format = requests[0][2]["response_format"]
-        self.assertEqual(response_format["type"], "json_schema")
-        self.assertEqual(response_format["json_schema"]["schema"]["required"], ["output"])
+        self.assertEqual(response_format["type"], "json_object")
+        self.assertEqual(response_format["schema"]["required"], ["output"])
+
+    def test_extraction_bounds_follow_declared_output_type_for_nonempty_operations(self):
+        system = {"role": "system", "content": fdj_llama.FDJ_EXTRACTION_PREFIX + "patient_description."}
+        template = "Operation to do:\n{}\n--------------------------------\nRespond in JSON, containing a feild called output that has the format {}."
+        messages = [
+            [system, {"role": "user", "content": template.format(operation, output_type)}]
+            for operation, output_type in (("Extract findings", "List[str]"), ("Summarize", "str"), ("", "List[str]"))
+        ]
+
+        def respond(payload):
+            output = payload["response_format"]["schema"]["properties"]["output"]
+            return 200, completion(json.dumps({"output": ["finding"] if output.get("type") == "array" else "finding"}))
+
+        with completion_server(respond) as (url, requests):
+            model = fdj_llama.LlamaModel("test-llama", url)
+            model.forward(messages, response_format={"type": "json_object"})
+
+        extracted = [payload["response_format"]["schema"]["properties"]["output"] for _, _, payload in requests]
+        self.assertEqual(extracted[0]["type"], "array")
+        self.assertEqual(extracted[0]["maxItems"], 24)
+        self.assertEqual(extracted[0]["items"]["maxLength"], 160)
+        self.assertEqual(extracted[1], {"type": "string", "maxLength": 512})
+        self.assertEqual(extracted[2], {})
+
+    def test_fdj_design_constrains_fields_without_changing_the_prompts(self):
+        overview = (BENCHMARK / "fdj_paper_feature_prompt.txt").read_text(encoding="utf-8").replace(
+            "{additional_instructions}", "Generate at most 1 new features."
+        )
+        operation = "Provide a description of the operation that needs to be performed on reaction."
+        detail = '''Let's use the following rule: Explain the feature for each column.
+        {"feature_for_patient_description": <HIGH-LEVEL DISCUSSION>
+         "feature_for_reaction": <HIGH-LEVEL DISCUSSION>}'''
+        system = {"role": "system", "content": "  I have a list of articles and a list of reactions."}
+        conversations = [
+            [system, {"role": "user", "content": "  " + prompt}]
+            for prompt in (overview, operation, detail)
+        ]
+        json_mode = {"type": "json_object"}
+
+        def respond(payload):
+            schema = payload.get("response_format", {}).get("schema", {})
+            properties = schema.get("properties", {})
+            answer = {key: ({"finding": "Extract the described condition."} if key == "features" else "str")
+                      for key in properties}
+            return 200, completion(json.dumps(answer))
+
+        with completion_server(respond) as (url, requests):
+            model = fdj_llama.LlamaModel("test-llama", url)
+            model.forward(conversations, response_format=json_mode)
+            model.forward([conversations[0]])
+
+        payloads = [request[2] for request in requests]
+        self.assertEqual([payload["messages"] for payload in payloads], [*conversations, conversations[0]])
+        self.assertTrue(all(payload["response_format"]["type"] == "json_object" for payload in payloads[:3]))
+        overview_schema = payloads[0]["response_format"]["schema"]
+        self.assertEqual(overview_schema["required"], ["features"])
+        self.assertEqual(overview_schema["properties"]["features"]["additionalProperties"]["type"], "string")
+        operation_schema = payloads[1]["response_format"]["schema"]
+        self.assertEqual(operation_schema["required"], ["task_description", "output_format"])
+        self.assertEqual(operation_schema["properties"]["task_description"]["maxLength"], 256)
+        self.assertEqual(operation_schema["properties"]["output_format"]["maxLength"], 64)
+        self.assertEqual(payloads[2]["response_format"]["schema"]["required"],
+                         ["feature_for_patient_description", "feature_for_reaction"])
+        self.assertNotIn("response_format", payloads[3])
+
+    def test_fdj_operation_retries_truncated_answer_using_a_fresh_request(self):
+        valid = '{"task_description":"Extract a condition.","output_format":"list[str]"}'
+
+        def respond(payload):
+            if "Close the JSON object" in payload["messages"][-1]["content"]:
+                return 200, completion(valid)
+            return 200, completion('{"task_description":"unfinished', finish_reason="length")
+
+        messages = [
+            {"role": "system", "content": "I have a list of articles and reactions."},
+            {"role": "user", "content": "Provide a description of the operation that needs to be performed on reaction."},
+        ]
+        with completion_server(respond) as (url, requests):
+            model = fdj_llama.LlamaModel("test-llama", url)
+            result = model.forward([messages], response_format={"type": "json_object"})[0]
+
+        self.assertEqual(result.choices[0].message.content, valid)
+        self.assertEqual(len(requests), 2)
+        self.assertEqual(requests[0][2]["messages"], messages)
+        self.assertEqual(requests[0][2]["response_format"], requests[1][2]["response_format"])
+        self.assertEqual(model.usage()["structured_retries"], 1)
+        self.assertEqual(model.usage()["structured_failures"], 0)
+        self.assertEqual(model.usage()["cache_misses"], 2)
+
+    def test_fdj_design_rejects_a_well_formed_object_with_missing_fields(self):
+        messages = [
+            {"role": "system", "content": "I have a list of articles and reactions."},
+            {"role": "user", "content": "Provide a description of the operation that needs to be performed on reaction."},
+        ]
+        with completion_server(lambda _: (200, completion('{"output_format":"str"}'))) as (url, requests):
+            model = fdj_llama.LlamaModel("test-llama", url)
+            with self.assertRaisesRegex(fdj_llama.FDJStructuredOutputError, "after two requests"):
+                model.forward([messages], response_format={"type": "json_object"})
+
+        self.assertEqual(len(requests), 2)
+        self.assertEqual(model.usage()["structured_failures"], 1)
+
+    def test_fdj_extraction_failure_preserves_successful_rows(self):
+        system = {"role": "system", "content": fdj_llama.FDJ_EXTRACTION_PREFIX + "patient_description."}
+
+        def respond(payload):
+            if payload["messages"][-1]["content"].startswith("first"):
+                return 200, completion("{}")
+            return 200, completion('{"output":"finding"}')
+
+        with completion_server(respond) as (url, requests):
+            model = fdj_llama.LlamaModel("test-llama", url, workers=2)
+            failed, success = model.forward(
+                [[system, {"role": "user", "content": value}] for value in ("first", "second")],
+                response_format={"type": "json_object"},
+            )
+
+        self.assertTrue(failed.structured_output_failed)
+        self.assertFalse(hasattr(failed, "choices"))
+        self.assertEqual(json.loads(success.choices[0].message.content), {"output": "finding"})
+        self.assertEqual(len(requests), 3)
 
     def test_missing_or_malformed_verdict_and_http_errors_fail_materially(self):
         malformed = (

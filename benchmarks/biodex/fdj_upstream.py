@@ -10,6 +10,7 @@ import os
 import subprocess
 import sys
 import time
+from decimal import Decimal
 from pathlib import Path
 from unittest.mock import patch
 
@@ -73,9 +74,16 @@ def infer_candidates(feature_module, features, cnf, thresholds, config, models, 
     def take_candidates(*_args, pair_indexes_to_join=None, **_kwargs):
         raise CandidatesReady(pair_indexes_to_join)
 
-    # Only intercept the official test verifier call; all features, thresholds,
-    # and filtering are computed by the upstream implementation.
-    with patch.object(feature_module, "llm_join", take_candidates):
+    # Intercept the final verifier while retaining FDJ's feature scoring and
+    # candidate selection. Use the same input fixes as discovery and calibration.
+    generator = importlib.import_module("fdj.create_fd.generate_featurization_from_examples")
+    with (
+        patch.object(feature_module, "llm_join", take_candidates),
+        patch.object(
+            generator, "_filter_and_validate_pair_values",
+            semantic_values_with_scalar_text(generator._filter_and_validate_pair_values),
+        ),
+    ):
         try:
             _, filtered = feature_module.infer_with_featurized_decomposition(
                 features, cnf, thresholds, config, models, neg_perc_data=percentiles
@@ -111,9 +119,106 @@ def thresholds_with_empty_cnf(upstream_thresholds):
     return select
 
 
+class MissingFeatureInstructions(Exception):
+    """FDJ exhausted extraction instruction generation for one feature."""
+
+
+def feature_instructions_with_output_format(upstream_instructions):
+    def instructions(config, messages, feature_messages, column, model, prev_feature=None, other_col=None):
+        if prev_feature is not None:
+            # The pinned FDJ inserts the left instruction into both slots of
+            # this prompt. Render the right prompt with the actual output type
+            # and delegate its generation and parsing to the single-column path.
+            previous_operation = (
+                f"task description: {prev_feature['task_description']}, "
+                f"output format:{prev_feature['output_format']}"
+            )
+            feature_config = config.feature_extract_config
+            prompt = feature_config.feature_extract_prompt_get_extract_operation_col2.format(
+                column_name1=column, column_name2=other_col, other_col_ops=previous_operation,
+            )
+            # The single-column path calls str.format on the entire template.
+            literal_prompt = prompt.replace("{", "{{").replace("}", "}}")
+            corrected = feature_config.model_copy(update={
+                "feature_extract_prompt_get_extract_operation": literal_prompt,
+            })
+            config = config.model_copy(update={"feature_extract_config": corrected})
+        result = upstream_instructions(config, messages, feature_messages, column, model)
+        if result is None:
+            raise MissingFeatureInstructions
+        return result
+
+    return instructions
+
+
+def feature_design_with_extraction_fallback(upstream_design):
+    def design(config, *args, **kwargs):
+        try:
+            return upstream_design(config, *args, **kwargs)
+        except MissingFeatureInstructions:
+            if config.verbose:
+                print("[FDJ] skipping feature with incomplete extraction instructions", flush=True)
+            return None
+
+    return design
+
+
+def feature_overview_with_empty_fallback(upstream_overview):
+    def overview(config, *args, **kwargs):
+        try:
+            result = upstream_overview(config, *args, **kwargs)
+        except UnboundLocalError as error:
+            # At the pinned commit, exhausting structured requests reaches the
+            # parser with `ordered_rules` still unassigned.
+            if "'ordered_rules'" not in str(error):
+                raise
+            result = None
+        if result is None:
+            if config.verbose:
+                print("[FDJ] skipping feature discovery round with incomplete overview", flush=True)
+            return {"features": {}}, []
+        return result
+
+    return overview
+
+
+def semantic_values_with_scalar_text(upstream_validate):
+    def validate(left, right):
+        # FDJ's vectorized scorer expects collections of phrases. Singleton
+        # wrapping prevents scalar text from being iterated character by character.
+        if isinstance(left, str):
+            left = [left]
+        if isinstance(right, str):
+            right = [right]
+        try:
+            return upstream_validate(left, right)
+        except (AttributeError, TypeError):
+            # Use the upstream missing-value score for malformed extractions.
+            return left, right, 1.0
+
+    return validate
+
+
+def selection_with_exact_recall(upstream_selector):
+    def select(samples, columns, config, *args):
+        # For 30 positive examples, int((1 - 0.9) * 30) loses a case with
+        # binary float arithmetic. Keep exact decimal arithmetic for the
+        # upstream discovery selectors' integer allowance calculation.
+        exact_target = Decimal(str(config.target_recall))
+        return upstream_selector(samples, columns, config.model_copy(update={"target_recall": exact_target}), *args)
+
+    return select
+
+
 def run(args):
     run_started = time.perf_counter()
     config = upstream_config(args.upstream_dir)
+    feature_overview = getattr(args, "feature_overview_prompt", None)
+    if feature_overview is not None:
+        prompt = feature_overview.read_text(encoding="utf-8")
+        if not prompt.strip():
+            raise ValueError("The FDJ feature overview prompt must not be empty.")
+        config["feature_extract_config"]["feature_extract_prompt_get_all_logical_features"] = prompt
     input_files = {name: args.training / name for name in ("train.csv", "test.csv", "reactions.csv")}
     portfolio_path = args.training / "portfolio.json"
     portfolio = json.loads(portfolio_path.read_text(encoding="utf-8"))
@@ -168,6 +273,7 @@ def run(args):
 
     fdj = importlib.import_module("fdj")
     feature_module = importlib.import_module("fdj.create_fd.get_join_features")
+    generator = importlib.import_module("fdj.create_fd.generate_featurization_from_examples")
     prep_module = importlib.import_module("fdj.utils.prep_data")
     api = importlib.import_module("fdj.utils.llm_utils")
     train_config = fdj.JoinConfing.model_validate(config)
@@ -200,6 +306,29 @@ def run(args):
     with (
         patch.object(prep_module, "llm_join", bounded_labeling),
         patch.object(feature_module, "get_thresholds", select_thresholds),
+        patch.object(
+            generator, "get_feature_instructions",
+            feature_instructions_with_output_format(generator.get_feature_instructions),
+        ),
+        patch.object(
+            generator, "design_ops_for_feature", feature_design_with_extraction_fallback(generator.design_ops_for_feature),
+        ),
+        patch.object(
+            generator, "get_featurization_descriptions",
+            feature_overview_with_empty_fallback(generator.get_featurization_descriptions),
+        ),
+        patch.object(
+            generator, "_filter_and_validate_pair_values",
+            semantic_values_with_scalar_text(generator._filter_and_validate_pair_values),
+        ),
+        patch.object(
+            feature_module, "get_cols_to_use_conjunctive",
+            selection_with_exact_recall(feature_module.get_cols_to_use_conjunctive),
+        ),
+        patch.object(
+            feature_module, "get_cols_to_use_disjunctive",
+            selection_with_exact_recall(feature_module.get_cols_to_use_disjunctive),
+        ),
     ):
         features, thresholds, cnf, stats, percentiles = fdj.get_featurized_decomposition(train_config, models)
     inferred_at = time.perf_counter()
@@ -273,6 +402,10 @@ def main():
     )
     parser.add_argument(
         "--no-train-neg", type=positive_int, help="Override the official default of 1,500 negative pairs."
+    )
+    parser.add_argument(
+        "--feature-overview-prompt", type=Path,
+        help="Optional UTF-8 replacement for the FDJ feature proposal template. Retain {additional_instructions} for discovery guidance.",
     )
     model = os.environ.get("LLM_MODEL", "").removeprefix("hosted_vllm/")
     parser.add_argument("--llm-api-base", default=os.environ.get("LLM_API_BASE"), help="Llama server URL ending in /v1.")

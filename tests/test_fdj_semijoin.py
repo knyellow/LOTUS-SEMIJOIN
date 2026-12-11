@@ -31,6 +31,68 @@ class TestFDJUpstreamThresholds(unittest.TestCase):
         self.assertEqual(thresholds(samples, ["score"], 100, 200, config), {"score": 0.5})
         official.assert_called_once_with(samples, ["score"], 100, 200, config)
 
+    def test_upstream_selection_counts_exact_decimal_recall(self):
+        config = Mock(target_recall=0.9)
+        config.model_copy.side_effect = lambda *, update: SimpleNamespace(**update)
+
+        def official_selector(samples, columns, exact_config, *args):
+            return int((1 - exact_config.target_recall) * len(samples)), columns, args
+
+        select = fdj_upstream.selection_with_exact_recall(official_selector)
+        self.assertEqual(select(range(30), ["score"], config), (3, ["score"], ()))
+        self.assertEqual(select(range(30), ["score"], config, [], 10), (3, ["score"], ([], 10)))
+        self.assertEqual(config.target_recall, 0.9)
+
+    def test_right_feature_instructions_insert_the_previous_output_type(self):
+        feature_config = Mock(
+            feature_extract_prompt_get_extract_operation="Extract from {column_name}.",
+            feature_extract_prompt_get_extract_operation_col2=(
+                "Extract from {column_name1}, after {column_name2}. {other_col_ops}\n"
+                "Use {{\"task_description\": \"...\"}}."
+            ),
+        )
+        feature_config.model_copy.side_effect = lambda *, update: SimpleNamespace(**update)
+        config = Mock(feature_extract_config=feature_config)
+        config.model_copy.side_effect = lambda *, update: SimpleNamespace(**update)
+        messages = [{"role": "system", "content": "Join medical articles and reactions."}]
+        model = object()
+
+        def official_left_path(config, messages, feature_messages, column, model):
+            return config.feature_extract_config.feature_extract_prompt_get_extract_operation.format(column_name=column)
+
+        instructions = fdj_upstream.feature_instructions_with_output_format(official_left_path)
+        self.assertEqual(instructions(config, messages, [], "article", model), "Extract from article.")
+        previous = {"task_description": "Find {named findings}.", "output_format": "list[str]"}
+        self.assertEqual(
+            instructions(config, messages, [], "reaction", model, previous, "article"),
+            'Extract from reaction, after article. task description: Find {named findings}., '
+            'output format:list[str]\nUse {"task_description": "..."}.',
+        )
+        self.assertEqual(feature_config.feature_extract_prompt_get_extract_operation, "Extract from {column_name}.")
+
+    def test_exhausted_structured_output_skips_the_feature(self):
+        config = SimpleNamespace(verbose=False)
+        upstream = Mock(return_value=None)
+        instructions = fdj_upstream.feature_instructions_with_output_format(upstream)
+
+        def official_design(config):
+            return instructions(config, [], [], "article", None)
+
+        self.assertIsNone(fdj_upstream.feature_design_with_extraction_fallback(official_design)(config))
+        failed = Mock(side_effect=UnboundLocalError("local variable 'ordered_rules' referenced before assignment"))
+        overview = fdj_upstream.feature_overview_with_empty_fallback(failed)
+        self.assertEqual(overview(config), ({"features": {}}, []))
+
+    def test_semantic_values_embed_scalar_text_and_fail_open_for_invalid_values(self):
+        def official_validate(left, right):
+            return left, right, 1.0 if not len(left) or not len(right) else None
+
+        validate = fdj_upstream.semantic_values_with_scalar_text(official_validate)
+        self.assertEqual(validate("hepatic failure", "acute liver failure"), (["hepatic failure"], ["acute liver failure"], None))
+        right = ["liver dysfunction", "hepatitis"]
+        self.assertEqual(validate(("liver failure",), right), (("liver failure",), right, None))
+        self.assertEqual(validate(None, right), (None, right, 1.0))
+
 
 class TestFDJFilter(unittest.TestCase):
     def test_candidate_filter_preserves_input_order_and_fails_open(self):

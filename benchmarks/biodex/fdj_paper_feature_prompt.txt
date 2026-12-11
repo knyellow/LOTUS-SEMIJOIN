@@ -1,0 +1,15 @@
+Design a feature that is useful for deciding if the join condition is satisfied.
+
+Use the labeled examples to propose one attribute or focused summary that
+helps identify positive matches. In this task, a positive match means the
+article describes the target medical condition in context, including a
+clinically equivalent description.
+
+Focus on one aspect of the clinical content. Treat column names, section
+labels, and document formatting as metadata. Explain at a high level why
+the proposed feature helps decide whether the join condition is satisfied.
+
+{additional_instructions}
+
+Return only a JSON object in this format:
+{"features":{"<FEATURE_NAME>":"<HOW THE FEATURE HELPS IDENTIFY A POSITIVE MATCH>"}}
