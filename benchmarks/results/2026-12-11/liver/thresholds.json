@@ -1,0 +1,58 @@
+{
+  "scorer": {
+    "model": "FremyCompany/BioLORD-2023",
+    "revision": "167aab527b238a50ca65224e6319215d2ff4fc9f",
+    "max_seq_length": 128,
+    "normalize_embeddings": true,
+    "representation": "abstract_chunk_max",
+    "chunking": {
+      "version": 1,
+      "token_budget": 128,
+      "overlap": 0,
+      "tokenizers": {
+        "e5": {
+          "model": "intfloat/e5-base-v2",
+          "sha256": "bf2934a945959f568c972034f8b148a77f5b2e471a4596dea0a7dc503ee09436"
+        },
+        "biolord": {
+          "model": "FremyCompany/BioLORD-2023",
+          "sha256": "67e0897e97d15262f93759815652c4cbfdfbee2abefcc4731734f34261785833"
+        }
+      }
+    },
+    "document_prefix": "",
+    "label_prefix": ""
+  },
+  "reactions": [
+    "Drug-induced liver injury",
+    "Hepatic function abnormal",
+    "Hepatotoxicity",
+    "Liver injury",
+    "Hepatic failure",
+    "Hepatic enzyme increased",
+    "Acute hepatic failure",
+    "Hepatitis",
+    "Immune-mediated hepatitis",
+    "Hepatic necrosis"
+  ],
+  "embedding_device": "cuda:0",
+  "validation_input_sha256": "18055c2fb311a5a5fd06343dfc4a3865cfea245862448bc3470e964406d3be95",
+  "policies": {
+    "conservative": {
+      "threshold": 0.10748269408941269,
+      "target_retention": 1.0,
+      "n_positive": 136,
+      "n_pruned": 65,
+      "n_positive_pruned": 0,
+      "observed_positive_retention": 1.0
+    },
+    "retain_95": {
+      "threshold": 0.1763322353363037,
+      "target_retention": 0.95,
+      "n_positive": 136,
+      "n_pruned": 392,
+      "n_positive_pruned": 6,
+      "observed_positive_retention": 0.9558823529411765
+    }
+  }
+}
