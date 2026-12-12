@@ -1,0 +1,522 @@
+{
+  "reference_scores_sha256": "84d7d631437f3430591d68ef85eb2d042e4d4e2e524041ac706ea00596f26942",
+  "results": [
+    {
+      "experiment": 1,
+      "mode": "live",
+      "source": "experiment1/llama3.1-70b/stackoverflow/tag/n=250/summary_full.json",
+      "threshold": null,
+      "threshold_source": null,
+      "n_articles": 250,
+      "n_positive": 91,
+      "n_selected": 156,
+      "lm_calls": 2500,
+      "lm_calls_kind": "logical_pair_evaluations",
+      "vs_labels": {
+        "precision": 0.5192,
+        "recall": 0.8901,
+        "f1": 0.6559,
+        "n_pred": 156,
+        "tp": 81,
+        "fp": 75,
+        "fn": 10
+      },
+      "vs_join_full": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "n_pred": 156,
+        "tp": 156,
+        "fp": 0,
+        "fn": 0
+      },
+      "panel_label_topk": {
+        "5": {
+          "rank_precision": 0.8846,
+          "precision": 0.1846,
+          "recall": 0.8846,
+          "f1": 0.304
+        },
+        "10": {
+          "rank_precision": 0.8846,
+          "precision": 0.0923,
+          "recall": 0.8846,
+          "f1": 0.1667
+        },
+        "20": {
+          "rank_precision": 0.8846,
+          "precision": 0.0462,
+          "recall": 0.8846,
+          "f1": 0.0876
+        }
+      },
+      "panel_label_rank_precision": {
+        "rp_at_5": 0.8846,
+        "rp_at_10": 0.8846,
+        "rp_at_20": 0.8846
+      },
+      "preparation_wall_s": 0.0,
+      "test_wall_s": 1630.43,
+      "first_use_wall_s": 1630.43,
+      "total_wall_s": 1630.43
+    },
+    {
+      "experiment": 2,
+      "mode": "live",
+      "source": "experiment2/llama3.1-70b/stackoverflow/tag/n=250/summary_early.json",
+      "threshold": null,
+      "threshold_source": null,
+      "n_articles": 250,
+      "n_positive": 91,
+      "n_selected": 155,
+      "lm_calls": 1731,
+      "lm_calls_kind": "logical_pair_evaluations",
+      "vs_labels": {
+        "precision": 0.5226,
+        "recall": 0.8901,
+        "f1": 0.6585,
+        "n_pred": 155,
+        "tp": 81,
+        "fp": 74,
+        "fn": 10
+      },
+      "vs_join_full": {
+        "precision": 0.9935,
+        "recall": 0.9872,
+        "f1": 0.9904,
+        "n_pred": 155,
+        "tp": 154,
+        "fp": 1,
+        "fn": 2
+      },
+      "panel_label_topk": {
+        "5": {
+          "rank_precision": 0.5495,
+          "precision": 0.1143,
+          "recall": 0.5495,
+          "f1": 0.1884
+        },
+        "10": {
+          "rank_precision": 0.5495,
+          "precision": 0.0571,
+          "recall": 0.5495,
+          "f1": 0.1032
+        },
+        "20": {
+          "rank_precision": 0.5495,
+          "precision": 0.0286,
+          "recall": 0.5495,
+          "f1": 0.0542
+        }
+      },
+      "panel_label_rank_precision": {
+        "rp_at_5": 0.5495,
+        "rp_at_10": 0.5495,
+        "rp_at_20": 0.5495
+      },
+      "preparation_wall_s": 0.0,
+      "test_wall_s": 849.83,
+      "first_use_wall_s": 849.83,
+      "total_wall_s": 849.83
+    },
+    {
+      "experiment": 3,
+      "mode": "live",
+      "source": "experiment3",
+      "threshold": null,
+      "threshold_source": {
+        "kind": "disabled"
+      },
+      "n_articles": 250,
+      "n_positive": 91,
+      "n_selected": 156,
+      "lm_calls": 1234,
+      "lm_calls_kind": "logical_pair_evaluations",
+      "vs_labels": {
+        "precision": 0.5192,
+        "recall": 0.8901,
+        "f1": 0.6559,
+        "n_pred": 156,
+        "tp": 81,
+        "fp": 75,
+        "fn": 10
+      },
+      "vs_join_full": {
+        "precision": 0.9936,
+        "recall": 0.9936,
+        "f1": 0.9936,
+        "n_pred": 156,
+        "tp": 155,
+        "fp": 1,
+        "fn": 1
+      },
+      "panel_label_topk": {
+        "5": {
+          "rank_precision": 0.7033,
+          "precision": 0.1451,
+          "recall": 0.7033,
+          "f1": 0.2397
+        },
+        "10": {
+          "rank_precision": 0.7033,
+          "precision": 0.0725,
+          "recall": 0.7033,
+          "f1": 0.1312
+        },
+        "20": {
+          "rank_precision": 0.7033,
+          "precision": 0.0363,
+          "recall": 0.7033,
+          "f1": 0.0689
+        }
+      },
+      "panel_label_rank_precision": {
+        "rp_at_5": 0.7033,
+        "rp_at_10": 0.7033,
+        "rp_at_20": 0.7033
+      },
+      "preparation_wall_s": 0.0,
+      "test_wall_s": 695.34,
+      "first_use_wall_s": 695.34,
+      "total_wall_s": 695.34
+    },
+    {
+      "experiment": 5,
+      "mode": "live",
+      "source": "experiment5",
+      "threshold": 0.7448453903198242,
+      "threshold_source": {
+        "kind": "validation_calibration",
+        "policy": "conservative",
+        "calibration_sha256": "ba7bd870c7e47256bf11e864ae3b132c4917bdd7d55c89b10283270bba240281",
+        "validation_input_sha256": "88a9ae80a88bde36bce9d33d6a277f9603d7b9c92fc08f654a227ae85a913f14"
+      },
+      "n_articles": 250,
+      "n_positive": 91,
+      "n_selected": 152,
+      "lm_calls": 1125,
+      "lm_calls_kind": "logical_pair_evaluations",
+      "vs_labels": {
+        "precision": 0.5132,
+        "recall": 0.8571,
+        "f1": 0.642,
+        "n_pred": 152,
+        "tp": 78,
+        "fp": 74,
+        "fn": 13
+      },
+      "vs_join_full": {
+        "precision": 0.9934,
+        "recall": 0.9679,
+        "f1": 0.9805,
+        "n_pred": 152,
+        "tp": 151,
+        "fp": 1,
+        "fn": 5
+      },
+      "panel_label_topk": {
+        "5": {
+          "rank_precision": 0.6703,
+          "precision": 0.1385,
+          "recall": 0.6703,
+          "f1": 0.2287
+        },
+        "10": {
+          "rank_precision": 0.6703,
+          "precision": 0.0692,
+          "recall": 0.6703,
+          "f1": 0.1252
+        },
+        "20": {
+          "rank_precision": 0.6703,
+          "precision": 0.0346,
+          "recall": 0.6703,
+          "f1": 0.0657
+        }
+      },
+      "panel_label_rank_precision": {
+        "rp_at_5": 0.6703,
+        "rp_at_10": 0.6703,
+        "rp_at_20": 0.6703
+      },
+      "preparation_wall_s": 30.33,
+      "test_wall_s": 575.87,
+      "first_use_wall_s": 606.2,
+      "total_wall_s": 606.2
+    },
+    {
+      "experiment": 5,
+      "mode": "live",
+      "source": "experiment5_retain_95",
+      "threshold": 0.755764365196228,
+      "threshold_source": {
+        "kind": "validation_calibration",
+        "policy": "retain_95",
+        "calibration_sha256": "ba7bd870c7e47256bf11e864ae3b132c4917bdd7d55c89b10283270bba240281",
+        "validation_input_sha256": "88a9ae80a88bde36bce9d33d6a277f9603d7b9c92fc08f654a227ae85a913f14"
+      },
+      "n_articles": 250,
+      "n_positive": 91,
+      "n_selected": 142,
+      "lm_calls": 951,
+      "lm_calls_kind": "logical_pair_evaluations",
+      "vs_labels": {
+        "precision": 0.5423,
+        "recall": 0.8462,
+        "f1": 0.6609,
+        "n_pred": 142,
+        "tp": 77,
+        "fp": 65,
+        "fn": 14
+      },
+      "vs_join_full": {
+        "precision": 0.993,
+        "recall": 0.9038,
+        "f1": 0.9463,
+        "n_pred": 142,
+        "tp": 141,
+        "fp": 1,
+        "fn": 15
+      },
+      "panel_label_topk": {
+        "5": {
+          "rank_precision": 0.6648,
+          "precision": 0.1363,
+          "recall": 0.6648,
+          "f1": 0.2255
+        },
+        "10": {
+          "rank_precision": 0.6648,
+          "precision": 0.0681,
+          "recall": 0.6648,
+          "f1": 0.1234
+        },
+        "20": {
+          "rank_precision": 0.6648,
+          "precision": 0.0341,
+          "recall": 0.6648,
+          "f1": 0.0647
+        }
+      },
+      "panel_label_rank_precision": {
+        "rp_at_5": 0.6648,
+        "rp_at_10": 0.6648,
+        "rp_at_20": 0.6648
+      },
+      "preparation_wall_s": 30.33,
+      "test_wall_s": 568.31,
+      "first_use_wall_s": 598.64,
+      "total_wall_s": 598.64
+    },
+    {
+      "experiment": 5,
+      "mode": "replay",
+      "source": "experiment5_conservative_replay.json",
+      "threshold": 0.7448453903198242,
+      "threshold_source": {
+        "kind": "validation_calibration",
+        "policy": "conservative",
+        "calibration_sha256": "ba7bd870c7e47256bf11e864ae3b132c4917bdd7d55c89b10283270bba240281",
+        "validation_input_sha256": "88a9ae80a88bde36bce9d33d6a277f9603d7b9c92fc08f654a227ae85a913f14"
+      },
+      "n_articles": 250,
+      "n_positive": 91,
+      "n_selected": 151,
+      "lm_calls": 1124,
+      "lm_calls_kind": "replayed_logical_pair_evaluations",
+      "vs_labels": {
+        "precision": 0.5166,
+        "recall": 0.8571,
+        "f1": 0.6446,
+        "n_pred": 151,
+        "tp": 78,
+        "fp": 73,
+        "fn": 13
+      },
+      "vs_join_full": {
+        "precision": 0.9934,
+        "recall": 0.9615,
+        "f1": 0.9772,
+        "n_pred": 151,
+        "tp": 150,
+        "fp": 1,
+        "fn": 6
+      },
+      "panel_label_topk": {
+        "5": {
+          "rank_precision": 0.6703,
+          "precision": 0.1385,
+          "recall": 0.6703,
+          "f1": 0.2287
+        },
+        "10": {
+          "rank_precision": 0.6703,
+          "precision": 0.0692,
+          "recall": 0.6703,
+          "f1": 0.1252
+        },
+        "20": {
+          "rank_precision": 0.6703,
+          "precision": 0.0346,
+          "recall": 0.6703,
+          "f1": 0.0657
+        }
+      },
+      "panel_label_rank_precision": {
+        "rp_at_5": 0.6703,
+        "rp_at_10": 0.6703,
+        "rp_at_20": 0.6703
+      },
+      "preparation_wall_s": null,
+      "test_wall_s": null,
+      "first_use_wall_s": null,
+      "total_wall_s": null
+    },
+    {
+      "experiment": 5,
+      "mode": "replay",
+      "source": "experiment5_retain_95_replay.json",
+      "threshold": 0.755764365196228,
+      "threshold_source": {
+        "kind": "validation_calibration",
+        "policy": "retain_95",
+        "calibration_sha256": "ba7bd870c7e47256bf11e864ae3b132c4917bdd7d55c89b10283270bba240281",
+        "validation_input_sha256": "88a9ae80a88bde36bce9d33d6a277f9603d7b9c92fc08f654a227ae85a913f14"
+      },
+      "n_articles": 250,
+      "n_positive": 91,
+      "n_selected": 141,
+      "lm_calls": 957,
+      "lm_calls_kind": "replayed_logical_pair_evaluations",
+      "vs_labels": {
+        "precision": 0.5461,
+        "recall": 0.8462,
+        "f1": 0.6638,
+        "n_pred": 141,
+        "tp": 77,
+        "fp": 64,
+        "fn": 14
+      },
+      "vs_join_full": {
+        "precision": 0.9929,
+        "recall": 0.8974,
+        "f1": 0.9428,
+        "n_pred": 141,
+        "tp": 140,
+        "fp": 1,
+        "fn": 16
+      },
+      "panel_label_topk": {
+        "5": {
+          "rank_precision": 0.6648,
+          "precision": 0.1363,
+          "recall": 0.6648,
+          "f1": 0.2255
+        },
+        "10": {
+          "rank_precision": 0.6648,
+          "precision": 0.0681,
+          "recall": 0.6648,
+          "f1": 0.1234
+        },
+        "20": {
+          "rank_precision": 0.6648,
+          "precision": 0.0341,
+          "recall": 0.6648,
+          "f1": 0.0647
+        }
+      },
+      "panel_label_rank_precision": {
+        "rp_at_5": 0.6648,
+        "rp_at_10": 0.6648,
+        "rp_at_20": 0.6648
+      },
+      "preparation_wall_s": null,
+      "test_wall_s": null,
+      "first_use_wall_s": null,
+      "total_wall_s": null
+    }
+  ],
+  "missing_experiments": [],
+  "missing_pruning_policies": [],
+  "not_applicable_experiments": [
+    4
+  ],
+  "baseline_comparison": {
+    "status": "reported_fields_match_only",
+    "current": {
+      "reaction_set": "stackoverflow",
+      "prompt": "tag",
+      "reactions": [
+        "python",
+        "database",
+        ".net",
+        "linux",
+        "multithreading",
+        "c++",
+        "sql-server",
+        "c#",
+        "java",
+        "html"
+      ],
+      "n_articles": 250,
+      "n_reactions": 10,
+      "n_gold": 91,
+      "model": "hosted_vllm/llama3.1-70b"
+    },
+    "sources": [
+      {
+        "summary_sha256": "1b7b15819b8a805f148764cae8f3e9cddc7512bb6b3d9291933f770a5b944f3f",
+        "methods": [
+          "early_stop"
+        ],
+        "checked_fields": [
+          "reaction_set",
+          "prompt",
+          "reactions",
+          "runs.early_stop.method",
+          "runs.early_stop.n_articles",
+          "runs.early_stop.n_reactions",
+          "runs.early_stop.n_gold",
+          "runs.early_stop.model"
+        ],
+        "missing_fields": [],
+        "ignored_methods": []
+      },
+      {
+        "summary_sha256": "fdf70e5e736caaf1af64d8798c097b4ad05f9afb4355abb86115861f100839f9",
+        "methods": [
+          "join_full"
+        ],
+        "checked_fields": [
+          "reaction_set",
+          "prompt",
+          "reactions",
+          "runs.join_full.method",
+          "runs.join_full.n_articles",
+          "runs.join_full.n_reactions",
+          "runs.join_full.n_gold",
+          "runs.join_full.model"
+        ],
+        "missing_fields": [],
+        "ignored_methods": []
+      }
+    ],
+    "missing_methods": [],
+    "unverified": [
+      "historical_article_ids_and_exact_input_text",
+      "historical_dataset_revision",
+      "historical_prompt_text_and_parser_settings",
+      "historical_model_weights_and_server_configuration",
+      "historical_timing_scope_and_cache_state"
+    ]
+  },
+  "notes": [
+    "Article-level precision/recall/F1 values are recomputed from article ID sets and rounded to four decimals.",
+    "vs_join_full is null when experiment 1 is not supplied; an empty supplied full result is not missing.",
+    "Panel label top-k metrics average per-document scores over gold-positive documents. Precision divides by K and F1 is computed before averaging. Full Join uses candidate order and early stopping returns at most one accepted label. Missing pair CSVs or no panel positives yield null.",
+    "Historical row IDs/counts do not prove identical source articles, prompts, weights, or server state.",
+    "Compare fresh live test_wall_s values. The experiment 5 policies share one preparation measurement. Each row's first_use_wall_s (also total_wall_s) adds that shared measurement to its own test duration. Count preparation once for the study.",
+    "Replay LLM counts are simulated policy costs; aggregation and replay make no additional LLM calls."
+  ]
+}
